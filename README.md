@@ -30,6 +30,53 @@ Setup (test mode first):
 4. Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 5. For live: use the live keys and a live-mode endpoint with its own signing secret.
 
+## Menu items
+
+The dishes of the à la carte menu live in the `menuItems` collection: one document per dish with its meal, category, course, name,
+description, price in LKR, labels (vegetarian, vegan, spicy, seafood, gluten-free, dairy-free, contains-nuts), `available`
+and `sortOrder`. Pictures are not stored. Load them once with `python scripts/seed_menu.py` (data in
+`scripts/menu_items.json`); a dish that is already there only gets fields it lacks. Admins can read the collection; only the server writes it.
+
+Dining requests are checked by `functions/messages/dining.py` (`validate_order`), never by the model: an order is for one meal
+(breakfast, lunch or dinner), every dish must be on that meal's menu and available, and there is at most one dish per course
+(starter, main course, side, dessert, drink). A dish of another meal is refused with the meal it belongs to. Breakfast has only
+mains and drinks, so a breakfast order is one dish and one drink.
+
+## Dining requests
+
+Xenia takes a dining request in four steps, each checked by code (`messages/dining.py`, `messages/dining_request.py`), not by
+the model: `list_menu_dishes` (names and prices), `check_dining_order` (one meal, only dishes on that menu, at most one dish per
+course, and the guest must be inside their confirmed booking time: check-in time on the first day to check-out time on the last),
+then the guest chooses **room** or **restaurant** and confirms, and `place_dining_request` saves the request in `diningRequests`.
+A request holds the guest (`uid`, name), the booking and room (`roomId`, `roomNumber`; always the room on the guest's own booking),
+the meal, `service` (room or restaurant), the dishes with their prices and each dish's `specialRequest` (what the guest asked for
+that dish, like "less sugar"; one clean line of at most 120 characters, empty if none), `totalLKR` and `status: requested`. One request per guest
+message, at most three waiting per guest. Admins can read the collection; staff screens and status changes come later.
+
+## Stay context (Xenia's memory)
+
+Only the last few chat messages go to the model, so it used to forget a room or dates mentioned earlier. `messages/stay.py`
+reads the guest's own bookings on every reply and adds one line per booking to the prompt: reference, room, dates, nights,
+total, check-in/out times and status (staying now, paid, waiting for payment). It covers confirmed and unpaid bookings that
+have not ended, up to three, soonest first; cancelled, expired and past ones are left out, so it is always current and
+nothing is copied or stored. No payment details or guest name are included. If the read fails Xenia answers without it.
+
+Beyond the bookings, Xenia decides what else is worth keeping: when a guest says something that helps us look after them
+(a diet or allergy, an arrival time, an occasion) she calls `remember_guest_note` with one short sentence
+(`messages/memory.py`, collection `guestMemory/{uid}`, admin-read only). The code only sets limits: 120 characters, 10 notes
+per guest (the oldest goes first), no duplicates, nothing that looks like a card or phone number or a password, and notes
+expire after a year. The notes go back into the prompt labelled as the guest's own words, below the bookings, which win if
+they differ.
+
+## Handing a conversation to staff
+
+When Xenia cannot give the guest what they ask for (a question the tools do not answer, a request she cannot do, a complaint,
+anything she is unsure of) she calls `escalate_to_staff` (`messages/escalation.py`). The conversation gets `needsAdmin`,
+`escalationReason` and `escalatedAt`, and she stays quiet in it: `answer` skips a waiting conversation. The guest is only told
+she will find out and come back in the chat, never that it was passed on, and Xenia no longer sends guests to reception.
+An admin reply (`admin_send_message`) or `admin_hand_back` clears the flag and Xenia takes over again with the reply in her history.
+The dashboard counts and lists the waiting conversations first.
+
 ## Layout
 
 ```
@@ -62,6 +109,13 @@ firestore.rules         database rules: who may read what from a browser; admins
 scripts/deploy.sh       production release: rules, then functions
 scripts/make_admin.py   grants or revokes the admin claim for an account
 ```
+
+## Menu
+
+Dining is à la carte, never a buffet. When a guest asks for the menu, Xenia calls `send_menu`; the server then saves a
+separate message with the menu PDF (`document: {url, name}`) and a short text with the serving hours and preparation time
+of each meal (`functions/messages/menu.py`). The PDF is in Storage under `menus/`, uploaded by staff; the link and the
+times are in `menu.py` (placeholders: set the real ones). Xenia cannot take food orders: she points guests to reception.
 
 ## Endpoints
 
@@ -154,3 +208,9 @@ The Gemini key is the `GEMINI_API_KEY` secret. Enable the Secret Manager and Clo
 ## License
 
 No license. The source is public for review only. All rights reserved.
+
+### Refund policy and cancelling
+
+`functions/payments/policy.py` holds the policy (`TIERS`) and its text. Percent refunded by days before check-in: 30 or more days 100%, 21 to 29 days 90%, 14 to 20 days 75%, 7 to 13 days 50%, fewer than 7 days 25% (10%, 25%, 50% and 75% deducted). The text is in the payment message and in `get_hotel_info("cancellation_and_refunds")`, so Xenia quotes it when asked.
+
+A guest cancels through Xenia: `check_cancellation` (no changes, gives the refund amount) then, after the guest says yes, `cancel_booking`. The booking becomes `cancelled`, only its nights are freed, and a partial Stripe refund of the policy amount goes to the original card (idempotency key `guest-refund-<bookingId>`). The booking and its `payments` record keep `refundLKR`, `refundPercent`, `refundStatus` (`done`/`failed`) and the Stripe refund id. If Stripe fails the cancellation stands, `refundStatus` is `failed` and the guest is told reception will send the refund: check bookings with `refundStatus == "failed"` by hand. A stay that has started cannot be cancelled by Xenia. Unpaid bookings cancel with nothing to refund.
