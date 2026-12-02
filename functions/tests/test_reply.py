@@ -167,3 +167,8 @@ def test_the_prompt_makes_xenia_offer_a_booking_after_answering_about_a_room():
 def test_the_prompt_carries_the_check_times_and_travel_times_so_they_are_never_guessed():
     for fact in ("check-in from 2:00 pm", "check-out until 11:00 am", "colombo airport about 2 hours by the southern expressway", "galle fort 10 minutes by tuk-tuk"):
         assert fact in reply.SYSTEM_PROMPT.lower()
+
+
+def test_the_prompt_stops_xenia_guessing_beds_and_extra_bed_prices():
+    p = reply.SYSTEM_PROMPT
+    assert "never guess a bed" in p and "never state one" in p and "Extra bed on request (paid)" in p
