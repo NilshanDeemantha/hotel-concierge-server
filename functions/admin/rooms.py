@@ -12,12 +12,12 @@ ROOM_TYPES = ("Garden Room", "Sea View Deluxe", "Family Suite")
 NUMBER = re.compile(r"[A-Za-z0-9-]{1,10}")
 # Must match AMENITIES in src/content/admin.ts of the web app.
 AMENITIES = (
-    "Air conditioning", "Ceiling fan", "Wardrobe", "Wi-Fi", "TV", "Hot water",
+    "King bed", "Queen bed", "2 single beds", "1 single bed", "Air conditioning", "Ceiling fan", "Wardrobe", "Wi-Fi", "TV", "Hot water",
     "Mini fridge", "Tea and coffee", "Safe", "Desk", "Balcony", "Sea view",
     "Bathtub", "Hair dryer", "Iron", "Garden view", "Pool view", "Private bathroom",
     "Free toiletries", "Towels", "Slippers", "Mosquito net", "Seating area", "Telephone",
     "Satellite channels", "Daily housekeeping", "Room service", "Laundry service (paid)", "Free parking", "Breakfast included",
-    "Extra bed on request", "Pets allowed", "Non-smoking", "Smoking allowed",
+    "Extra bed on request (paid)", "Pets allowed", "Non-smoking", "Smoking allowed",
 )
 MAX_PRICE = 10_000_000  # whole rupees per night
 MAX_NOTICE = 300
