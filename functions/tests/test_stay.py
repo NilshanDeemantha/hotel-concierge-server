@@ -8,7 +8,7 @@ from messages import booking, reply, stay
 
 DURING = datetime(2026, 12, 21, 19, 0, tzinfo=booking.TZ)
 B = {"uid": "u1", "status": "confirmed", "reference": "TB-AAAAAA", "roomName": "Ocean Deluxe", "roomType": "Deluxe", "roomNumber": "202",
-     "checkIn": "2026-12-20", "checkOut": "2026-12-23", "nights": 3, "totalLKR": 90000, "checkInTime": "14:00", "checkOutTime": "11:00"}
+     "checkIn": "2026-12-20", "checkOut": "2026-12-23", "nights": 3, "adults": 2, "children": 1, "totalLKR": 90000, "checkInTime": "14:00", "checkOutTime": "11:00"}
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def text(store, at=DURING):
 
 def test_the_current_stay_names_room_dates_and_that_the_guest_is_staying(store):
     t = text(store)
-    assert "TB-AAAAAA" in t and "Ocean Deluxe (room 202)" in t and "2026-12-20 to 2026-12-23" in t and "3 nights" in t
+    assert "TB-AAAAAA" in t and "Ocean Deluxe (room 202)" in t and "2026-12-20 to 2026-12-23" in t and "3 nights" in t and "2 adults and 1 child" in t
     assert "staying now" in t and "check-out by 11:00" in t
 
 

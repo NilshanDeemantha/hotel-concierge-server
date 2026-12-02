@@ -7,6 +7,7 @@ sees the nights taken and gets a "no longer available" answer.
 """
 
 import hashlib
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -132,6 +133,32 @@ def find_rooms(db, check_in: str, check_out: str, room_type: str = "") -> dict:
     return {"checkIn": check_in, "checkOut": check_out, "nights": len(nights), "freeRooms": free}
 
 
+MAX_ADULTS, MAX_CHILDREN = 6, 6
+
+
+def party_text(b: dict) -> str:
+    """"2 adults and 1 child", or "" for an older booking that has no party saved."""
+    a, c = b.get("adults"), b.get("children") or 0
+    if not a:
+        return ""
+    text = f"{a} adult{'s' if a != 1 else ''}"
+    return text + (f" and {c} child{'ren' if c != 1 else ''}" if c else "")
+
+
+def read_back_problem(text: str, room_number: str, check_in: str, check_out: str) -> str:
+    """"" when Xenia's last message read this booking back (one room, both dates, the total, adults and children) for the
+    guest to confirm; otherwise what is missing. The model says "confirmed" too easily, so this is checked here.
+    shortcut: matches words and numbers, so an odd wording gets one extra read-back; the guest's yes is still needed."""
+    t = (text or "").lower()
+    rooms = set(re.findall(r"(?<![\d,])\d{3}(?![\d,])", t))
+    has_day = lambda iso: re.search(rf"(?<!\d){int(iso[8:10])}(?!\d)", t) is not None
+    if rooms != {room_number.lower()} or not (has_day(check_in) and has_day(check_out)) or "lkr" not in t or "adult" not in t or "child" not in t:
+        return ("Not yet. First send the guest a message that names this one room, the arrival and departure dates, who is staying "
+                "(adults and children: ask if any children are joining if they only named adults), and the total price in LKR, and "
+                "asks them to confirm. Only after they say yes to that, call create_booking. Do not mention this note.")
+    return ""
+
+
 def booking_id(message_id: str, room_id: str, check_in: str, check_out: str) -> str:
     """The same ask in the same message always gives the same id, so a repeat cannot book twice."""
     return hashlib.sha1(f"{message_id}|{room_id}|{check_in}|{check_out}".encode()).hexdigest()[:20]
@@ -170,8 +197,10 @@ def _commit(transaction, db, booking_ref, room_id: str, nights: list[date], base
     return booking
 
 
-def book_room(db, *, uid: str, conversation_id: str, message_id: str, room_id: str, check_in: str, check_out: str) -> dict:
+def book_room(db, *, uid: str, conversation_id: str, message_id: str, room_id: str, check_in: str, check_out: str, adults: int, children: int = 0) -> dict:
     """Books the room for the stay in one transaction. Raises BookingError with words for the guest."""
+    if not (isinstance(adults, int) and isinstance(children, int) and 1 <= adults <= MAX_ADULTS and 0 <= children <= MAX_CHILDREN):
+        raise BookingError(f"Ask the guest who is staying: how many adults (1 to {MAX_ADULTS}) and how many children (0 to {MAX_CHILDREN}).")
     nights = parse_stay(check_in, check_out)
     # shortcut: counted outside the transaction, so two bookings at the same instant could pass; the cap is an
     # abuse guard, not a promise. The nights themselves are checked inside the transaction.
@@ -190,7 +219,7 @@ def book_room(db, *, uid: str, conversation_id: str, message_id: str, room_id: s
     base = {
         "uid": uid, "conversationId": conversation_id, "roomId": room_id,
         "guestName": ((profile.to_dict() or {}).get("name") or "Guest")[:80] if profile.exists else "Guest",
-        "checkIn": check_in, "checkOut": check_out, "nights": len(nights),
+        "checkIn": check_in, "checkOut": check_out, "nights": len(nights), "adults": adults, "children": children,
         # Held for PAYMENT_WINDOW: it becomes "confirmed" when the payment arrives, "cancelled" if it does not.
         "status": "payment_pending", "paymentDeadline": datetime.now(timezone.utc) + pay.PAYMENT_WINDOW,
         "bookingId": bid, "reference": f"TB-{bid[:6].upper()}",
@@ -219,7 +248,7 @@ def confirmation_text(b: dict) -> str:
     """The message sent to the guest after a booking. Written here, not by the model, so the details are exact."""
     return (
         f"Your room is reserved, and will be confirmed when you pay. Reference {b['reference']}: {b['roomName'] or b['roomType']} "
-        f"({b['roomType']}, room {b['roomNumber']}) for {b['nights']} {'night' if b['nights'] == 1 else 'nights'}, "
+        f"({b['roomType']}, room {b['roomNumber']}) for {party_text(b) + ' for ' if party_text(b) else ''}{b['nights']} {'night' if b['nights'] == 1 else 'nights'}, "
         f"{_long_date(b['checkIn'])} to {_long_date(b['checkOut'])}, LKR {b['totalLKR']:,} in total "
         f"(LKR {b['pricePerNightLKR']:,} per night). "
         f"Check-in is from {b['checkInTime']} on {_long_date(b['checkIn'])} and check-out is by {b['checkOutTime']} "
