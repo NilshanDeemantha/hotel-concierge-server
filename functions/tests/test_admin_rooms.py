@@ -77,3 +77,11 @@ def test_save_room_duplicate_number_conflicts(coll):
     coll.where.return_value.stream.return_value = [doc("r1")]  # the room itself is not a duplicate
     coll.document.return_value.get.return_value = doc("r1")
     assert rooms.save_room(ROOM)["room"]["id"] == "r1"
+
+
+def test_bed_types_and_the_paid_extra_bed_are_facilities():
+    beds = ["King bed", "Queen bed", "2 single beds", "1 single bed", "Extra bed on request (paid)"]
+    assert rooms.validate_room({**ROOM, "amenities": beds})["amenities"] == beds
+    # The old, unlabelled name is gone: rooms that still carry it are renamed by scripts/migrate_extra_bed.py.
+    with pytest.raises(AdminError):
+        rooms.validate_room({**ROOM, "amenities": ["Extra bed on request"]})
