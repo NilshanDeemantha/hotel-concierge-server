@@ -24,7 +24,7 @@ def _line(b: dict, at: datetime) -> str:
         state = "the guest is staying now"
     return (
         f"- {b.get('reference')}: {b.get('roomName') or b.get('roomType')} (room {b.get('roomNumber')}), "
-        f"{b.get('checkIn')} to {b.get('checkOut')}, {b.get('nights')} nights, LKR {b.get('totalLKR', 0):,}, {state}. "
+        f"{b.get('checkIn')} to {b.get('checkOut')}, {b.get('nights')} nights, {booking.party_text(b) or 'party not recorded'}, LKR {b.get('totalLKR', 0):,}, {state}. "
         f"Check-in from {b.get('checkInTime')}, check-out by {b.get('checkOutTime')}."
     )
 

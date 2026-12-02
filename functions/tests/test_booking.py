@@ -29,7 +29,17 @@ def world():
 
 
 def book(db, uid="u1", msg="m1", room="r1", a="2026-12-20", b="2026-12-23"):
-    return bk.book_room(db, uid=uid, conversation_id="c-" + uid, message_id=msg, room_id=room, check_in=a, check_out=b)
+    return bk.book_room(db, uid=uid, conversation_id="c-" + uid, message_id=msg, room_id=room, check_in=a, check_out=b, adults=2, children=1)
+
+
+def test_a_booking_saves_who_is_staying_and_needs_a_sensible_party(world):
+    store, db = world
+    made = book(db)
+    assert made["adults"] == 2 and made["children"] == 1 and bk.party_text(made) == "2 adults and 1 child"
+    assert bk.party_text({"adults": 1}) == "1 adult" and bk.party_text({}) == ""
+    for adults, children in ((0, 0), (7, 0), (1, -1), (None, 0), (1, 9)):
+        with pytest.raises(bk.BookingError):
+            bk.book_room(db, uid="u2", conversation_id="c", message_id="mx", room_id="r2", check_in="2026-12-20", check_out="2026-12-21", adults=adults, children=children)
 
 
 def test_list_rooms_groups_active_rooms_by_type(world):
@@ -164,21 +174,38 @@ def test_confirmation_text_has_the_exact_details(world):
 def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
     store, db = world
     booked = []
-    with patch.object(tools.firestore, "client", return_value=db):
+    readback = [{"role": "user", "content": "yes"}, {"role": "assistant", "content": "Room 202 from 20 to 23 December for 2 adults and 1 child: LKR 96,000 in total. Shall I book it?"}]
+    with patch.object(tools.firestore, "client", return_value=db), patch.object(tools.chat, "recent_messages", return_value=readback):
         t = {f.__name__: f for f in tools.make_tools("u1", "c1", "m1", booked, [])}
         assert set(t) == {"get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking", "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes", "check_dining_order", "place_dining_request", "remember_guest_note", "escalate_to_staff"}
-        assert "error" in t["create_booking"]("r1", "2026-12-20", "2026-12-23", False) and not booked
+        assert "error" in t["create_booking"]("r1", "2026-12-20", "2026-12-23", 2, 1, False) and not booked
         assert "error" in t["check_availability"]("2026-12-23", "2026-12-20")
-        ok = t["create_booking"]("202", "2026-12-20", "2026-12-23", True)  # by room number, as Xenia has it
+        ok = t["create_booking"]("202", "2026-12-20", "2026-12-23", 2, 1, True)  # by room number, as Xenia has it
         assert ok["reserved"] and "payBy" in ok and len(booked) == 1
-        t["create_booking"]("Ocean Breeze", "2026-12-20", "2026-12-23", True)  # a repeat, by name, is not confirmed twice
+        t["create_booking"]("Ocean Breeze", "2026-12-20", "2026-12-23", 2, 1, True)  # a repeat, by name, is not confirmed twice
         assert len(booked) == 1
-        taken = tools.make_tools("u2", "c2", "m2", [], [])[4]("202", "2026-12-21", "2026-12-22", True)
+        taken = tools.make_tools("u2", "c2", "m2", [], [])[4]("202", "2026-12-21", "2026-12-22", 1, 0, True)
         assert "error" in taken
-        assert "error" in tools.make_tools("u2", "c2", "m3", [], [])[4]("999", "2026-12-21", "2026-12-22", True)  # inactive room
-        assert "error" in tools.make_tools("u2", "c2", "m4", [], [])[4]("", "2026-12-21", "2026-12-22", True)
+        assert "error" in tools.make_tools("u2", "c2", "m3", [], [])[4]("999", "2026-12-21", "2026-12-22", 1, 0, True)  # inactive room
+        assert "error" in tools.make_tools("u2", "c2", "m4", [], [])[4]("", "2026-12-21", "2026-12-22", 1, 0, True)
     with patch.object(tools.firestore, "client", side_effect=RuntimeError("down")):
         assert "error" in tools.make_tools("u1", "c1", "m9", [], [])[1]()
+
+
+def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(world):
+    _, db = world
+    full = "Room 202 from 20 to 23 December for 2 adults and no children: LKR 96,000 in total. Shall I book it?"
+    assert bk.read_back_problem(full, "202", "2026-12-20", "2026-12-23") == ""
+    for text in ("", "Which room and how many adults and children? Room 202 is LKR 32,000, room 101 LKR 18,500, 20 to 23 December",
+                 "Room 202, 20 to 23 December, LKR 96,000. Shall I book it?",  # no word about who is staying
+                 "Room 101 from 20 to 23 December for 2 adults and 1 child: LKR 96,000",
+                 "Room 202 for 2 adults and 1 child: LKR 96,000 in total"):  # no dates
+        assert bk.read_back_problem(text, "202", "2026-12-20", "2026-12-23").startswith("Not yet")
+    store, db = world
+    with patch.object(tools.firestore, "client", return_value=db), \
+         patch.object(tools.chat, "recent_messages", return_value=[{"role": "assistant", "content": "Which room?"}, {"role": "user", "content": "just book it"}]):
+        asked = tools.make_tools("u1", "c1", "mq", [], [])[4]("202", "2026-12-20", "2026-12-23", 2, 0, True)
+    assert asked["error"].startswith("Not yet") and not [k for k in store.docs if k.startswith("bookings/")]
 
 
 def test_resolve_room_by_number_name_or_id_and_only_active_rooms(world):

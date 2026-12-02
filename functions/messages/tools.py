@@ -8,7 +8,7 @@ import traceback
 
 from firebase_admin import firestore
 
-from messages import booking, dining, dining_request, escalation, hotel, memory, menu
+from messages import booking, chat, dining, dining_request, escalation, hotel, memory, menu
 from payments import config as pay, refunds
 
 
@@ -69,7 +69,7 @@ def make_tools(
         """
         return guarded(lambda: booking.find_rooms(firestore.client(), check_in, check_out, room_type))
 
-    def create_booking(room: str, check_in: str, check_out: str, guest_has_confirmed: bool) -> dict:
+    def create_booking(room: str, check_in: str, check_out: str, adults: int, children: int, guest_has_confirmed: bool) -> dict:
         """Books one room for the guest. Call it as soon as the guest has said yes to the exact room, dates and total
         price: the room may be taken by then, and this call checks that. If it fails, tell the guest exactly what it
         returned and offer other rooms. Never say a room is unavailable or a booking failed without calling this.
@@ -78,16 +78,24 @@ def make_tools(
             room: the room number from check_availability (for example "202").
             check_in: arrival date, YYYY-MM-DD.
             check_out: departure date, YYYY-MM-DD.
+            adults: how many adults will stay, as the guest said. Ask if they have not said.
+            children: how many children will stay, 0 if none. Ask if they have not said.
             guest_has_confirmed: true only if the guest has clearly confirmed this exact booking in the chat.
         """
-        print(f"xenia create_booking: room={room!r} {check_in}..{check_out} confirmed={guest_has_confirmed!r}")
+        print(f"xenia create_booking: room={room!r} {check_in}..{check_out} {adults!r}+{children!r} confirmed={guest_has_confirmed!r}")
         if guest_has_confirmed is not True:
             return {"error": "Ask the guest to confirm the room, dates and total price first."}
 
         def run():
+            db, room_id = firestore.client(), booking.resolve_room(firestore.client(), room)
+            last = next((r["content"] for r in reversed(chat.recent_messages(conversation_id)) if r["role"] == "assistant"), "")
+            number = (db.collection("rooms").document(room_id).get().to_dict() or {}).get("number", "")
+            if problem := booking.read_back_problem(last, number, check_in, check_out):
+                return {"error": problem}
             made = booking.book_room(
                 firestore.client(), uid=uid, conversation_id=conversation_id, message_id=message_id,
-                room_id=booking.resolve_room(firestore.client(), room), check_in=check_in, check_out=check_out,
+                room_id=room_id, check_in=check_in, check_out=check_out,
+                adults=adults, children=children,
             )
             if not any(b["reference"] == made["reference"] for b in booked):
                 booked.append(made)
@@ -187,7 +195,12 @@ def make_tools(
             if not stay:
                 raise dining.DiningError("Dining requests are for guests during their stay, and I could not find a confirmed "
                                          "booking on your account that covers right now.")
-            return {**order, "room": stay["roomNumber"]}
+            party = booking.party_text(stay)
+            note = ""
+            if (stay.get("adults") or 0) + (stay.get("children") or 0) > 1:
+                note = (f"The stay is for {party}, but an order is one person's meal (one dish per course). Before asking the guest to confirm, "
+                        "ask once who this order is for and what the others will have; they may order for the others too, or say they will not.")
+            return {**order, "room": stay["roomNumber"], **({"guests": party, "note": note} if note else {})}
 
         return guarded(run)
 
