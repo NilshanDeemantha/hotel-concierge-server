@@ -61,6 +61,10 @@ total, check-in/out times and status (staying now, paid, waiting for payment). I
 have not ended, up to three, soonest first; cancelled, expired and past ones are left out, so it is always current and
 nothing is copied or stored. No payment details or guest name are included. If the read fails Xenia answers without it.
 
+The booking also records who is staying (adults and children), shown in this context. `create_booking` refuses until Xenia's own
+previous message read the booking back (room, dates, party, total), and `check_dining_order` makes her ask who a one-person order is
+for when the stay has more guests.
+
 Beyond the bookings, Xenia decides what else is worth keeping: when a guest says something that helps us look after them
 (a diet or allergy, an arrival time, an occasion) she calls `remember_guest_note` with one short sentence
 (`messages/memory.py`, collection `guestMemory/{uid}`, admin-read only). The code only sets limits: 120 characters, 10 notes
