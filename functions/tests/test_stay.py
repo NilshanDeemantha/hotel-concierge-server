@@ -3,12 +3,27 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from concierge.context import stay
+from concierge.runtime import reply
+from concierge.runtime.effects import ReplyEffects
+from core.config import HOTEL_TIMEZONE
 from fakes import Db, Store
-from messages import booking, reply, stay
 
-DURING = datetime(2026, 12, 21, 19, 0, tzinfo=booking.TZ)
-B = {"uid": "u1", "status": "confirmed", "reference": "TB-AAAAAA", "roomName": "Ocean Deluxe", "roomType": "Deluxe", "roomNumber": "202",
-     "checkIn": "2026-12-20", "checkOut": "2026-12-23", "nights": 3, "totalLKR": 90000, "checkInTime": "14:00", "checkOutTime": "11:00"}
+DURING = datetime(2026, 12, 21, 19, 0, tzinfo=HOTEL_TIMEZONE)
+B = {
+    "uid": "u1",
+    "status": "confirmed",
+    "reference": "TB-AAAAAA",
+    "roomName": "Ocean Deluxe",
+    "roomType": "Deluxe",
+    "roomNumber": "202",
+    "checkIn": "2026-12-20",
+    "checkOut": "2026-12-23",
+    "nights": 3,
+    "totalLKR": 90000,
+    "checkInTime": "14:00",
+    "checkOutTime": "11:00",
+}
 
 
 @pytest.fixture
@@ -43,7 +58,7 @@ def test_cancelled_past_and_other_guests_bookings_are_left_out(store):
 
 
 def test_after_checkout_the_guest_is_said_to_have_no_bookings(store):
-    assert "no current or upcoming bookings" in text(store, datetime(2026, 12, 24, 9, 0, tzinfo=booking.TZ))
+    assert "no current or upcoming bookings" in text(store, datetime(2026, 12, 24, 9, 0, tzinfo=HOTEL_TIMEZONE))
 
 
 def test_a_guest_with_no_bookings_is_told_so_but_a_failed_read_says_nothing():
@@ -65,10 +80,14 @@ def test_a_failed_read_gives_no_context_instead_of_an_error():
 
 
 def test_the_reply_prompt_carries_the_guests_bookings():
-    with patch("messages.reply.chat.recent_messages", return_value=[]), patch("messages.reply.GEMINI_API_KEY"), \
-         patch("messages.reply.genai.Client") as client, patch("messages.reply.stay.context", return_value="BOOKINGS HERE"), \
-         patch("messages.reply.memory.context", return_value="NOTES HERE"):
+    with (
+        patch("concierge.prompts.builder.chat.recent_messages", return_value=[]),
+        patch("concierge.runtime.reply.GEMINI_API_KEY"),
+        patch("concierge.runtime.reply.genai.Client") as client,
+        patch("concierge.prompts.builder.stay.context", return_value="BOOKINGS HERE"),
+        patch("concierge.prompts.builder.memory.context", return_value="NOTES HERE"),
+    ):
         client().models.generate_content.return_value = MagicMock(text="ok")
-        reply.generate_reply({"conversationId": "c1", "uid": "u1", "content": "my room?"}, "m1", [], [])
+        reply.generate_reply({"conversationId": "c1", "uid": "u1", "content": "my room?"}, "m1", ReplyEffects())
     prompt = client().models.generate_content.call_args.kwargs["config"].system_instruction
     assert "BOOKINGS HERE\nNOTES HERE" in prompt

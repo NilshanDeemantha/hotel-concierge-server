@@ -5,9 +5,10 @@ import pytest
 from werkzeug.test import EnvironBuilder
 
 import main
-from users import signup
+from core.errors import SignupError
+from core.http import client_ip
+from users import service, validation
 
-# The CORS wrapper reads Flask's current request, which the Functions runtime normally provides.
 app = flask.Flask(__name__)
 
 VALID = {"name": " Nimal ", "phone": "+94 77 123 4567", "email": "Nimal@Example.com", "password": "correct-horse"}
@@ -15,8 +16,7 @@ VALID = {"name": " Nimal ", "phone": "+94 77 123 4567", "email": "Nimal@Example.
 
 @pytest.fixture(autouse=True)
 def reset_rate_limit():
-    signup._attempts_by_ip.clear()
-    signup._all_attempts.clear()
+    service.signup_rate_limiter.reset()
 
 
 def call(builder: EnvironBuilder) -> flask.Response:
@@ -29,8 +29,11 @@ def post(body, forwarded_for="203.0.113.9") -> flask.Response:
 
 
 def test_validate_cleans_input():
-    assert signup.validate(VALID) == {
-        "name": "Nimal", "phone": "+94 77 123 4567", "email": "nimal@example.com", "password": "correct-horse",
+    assert validation.validate_signup(VALID) == {
+        "name": "Nimal",
+        "phone": "+94 77 123 4567",
+        "email": "nimal@example.com",
+        "password": "correct-horse",
     }
 
 
@@ -41,77 +44,80 @@ def test_validate_cleans_input():
     {"password": "short"}, {"password": "x" * 129}, {"password": None},
 ])
 def test_validate_rejects_bad_input(change):
-    with pytest.raises(signup.SignupError) as error:
-        signup.validate({**VALID, **change})
+    with pytest.raises(SignupError) as error:
+        validation.validate_signup({**VALID, **change})
     assert error.value.status == 400
 
 
 def test_validate_rejects_non_object():
-    with pytest.raises(signup.SignupError):
-        signup.validate(["not", "a", "dict"])
+    with pytest.raises(SignupError):
+        validation.validate_signup(["not", "a", "dict"])
 
 
 def test_phone_is_optional():
-    assert signup.validate({**VALID, "phone": ""})["phone"] == ""
+    assert validation.validate_signup({**VALID, "phone": ""})["phone"] == ""
 
 
 def test_client_ip_uses_last_entry_so_it_cannot_be_faked():
-    assert signup.client_ip("1.2.3.4, 203.0.113.9") == "203.0.113.9"
-    assert signup.client_ip(None) == "unknown"
+    assert client_ip("1.2.3.4, 203.0.113.9") == "203.0.113.9"
+    assert client_ip(None) == "unknown"
 
 
 def test_rate_limit_per_ip_and_window():
-    for _ in range(signup.MAX_PER_IP):
-        signup.check_rate_limit("a", now=1000)
-    with pytest.raises(signup.SignupError) as error:
-        signup.check_rate_limit("a", now=1001)
+    for _ in range(service.MAX_PER_IP):
+        service.check_rate_limit("a", now=1000)
+    with pytest.raises(SignupError) as error:
+        service.check_rate_limit("a", now=1001)
     assert error.value.status == 429
-    signup.check_rate_limit("b", now=1001)  # another address is not affected
-    signup.check_rate_limit("a", now=1000 + signup.WINDOW_SECONDS + 1)  # window has passed
+    service.check_rate_limit("b", now=1001)
+    service.check_rate_limit("a", now=1000 + service.WINDOW_SECONDS + 1)
 
 
 def test_rate_limit_total():
-    for i in range(signup.MAX_TOTAL):
-        signup.check_rate_limit(f"ip-{i}", now=1000)
-    with pytest.raises(signup.SignupError):
-        signup.check_rate_limit("new-ip", now=1000)
+    for i in range(service.MAX_TOTAL):
+        service.check_rate_limit(f"ip-{i}", now=1000)
+    with pytest.raises(SignupError):
+        service.check_rate_limit("new-ip", now=1000)
 
 
-@patch("users.signup.firestore")
-@patch("users.signup.auth.create_user")
-def test_register_creates_account_and_profile(create_user, firestore):
+@patch("repositories.users_repo.firestore")
+@patch("users.service.firestore")
+@patch("users.service.auth.create_user")
+def test_register_creates_account_and_profile(create_user, service_fs, repo_fs):
     create_user.return_value = MagicMock(uid="uid-1")
     response = post(VALID)
     assert response.status_code == 201
     create_user.assert_called_once_with(email="nimal@example.com", password="correct-horse", display_name="Nimal")
-    db = firestore.client()
+    db = service_fs.client()
     db.collection("users").document.assert_any_call("uid-1")
     batch = db.batch()
-    (profile_call, conversation_call) = batch.set.call_args_list
+    profile_call, conversation_call = batch.set.call_args_list
     assert profile_call.args[1] == {
-        "name": "Nimal", "phone": "+94 77 123 4567", "created_at": firestore.SERVER_TIMESTAMP,
+        "name": "Nimal",
+        "phone": "+94 77 123 4567",
+        "created_at": repo_fs.SERVER_TIMESTAMP,
     }
     assert conversation_call.args[1]["uid"] == "uid-1"
     assert conversation_call.args[1]["messageCount"] == 0
     batch.commit.assert_called_once()
 
 
-@patch("users.signup.auth.create_user")
+@patch("users.service.auth.create_user")
 def test_register_rejects_bad_input_without_creating(create_user):
     assert post({**VALID, "password": "short"}).status_code == 400
     create_user.assert_not_called()
 
 
-@patch("users.signup.firestore")
-@patch("users.signup.auth.create_user")
+@patch("users.service.firestore")
+@patch("users.service.auth.create_user")
 def test_register_reports_existing_email(create_user, firestore):
-    create_user.side_effect = signup.auth.EmailAlreadyExistsError("exists", None, None)
+    create_user.side_effect = service.auth.EmailAlreadyExistsError("exists", None, None)
     assert post(VALID).status_code == 409
 
 
-@patch("users.signup.auth.delete_user")
-@patch("users.signup.firestore")
-@patch("users.signup.auth.create_user")
+@patch("users.service.auth.delete_user")
+@patch("users.service.firestore")
+@patch("users.service.auth.create_user")
 def test_register_removes_account_when_profile_fails(create_user, firestore, delete_user):
     create_user.return_value = MagicMock(uid="uid-1")
     firestore.client().batch().commit.side_effect = RuntimeError("firestore down")
@@ -121,14 +127,14 @@ def test_register_removes_account_when_profile_fails(create_user, firestore, del
     delete_user.assert_called_once_with("uid-1")
 
 
-@patch("users.signup.firestore")
-@patch("users.signup.auth.create_user")
+@patch("users.service.firestore")
+@patch("users.service.auth.create_user")
 def test_register_is_rate_limited(create_user, firestore):
     create_user.return_value = MagicMock(uid="uid-1")
-    for _ in range(signup.MAX_PER_IP):
+    for _ in range(service.MAX_PER_IP):
         assert post(VALID).status_code == 201
     assert post(VALID).status_code == 429
-    assert post(VALID, forwarded_for="9.9.9.9, 203.0.113.9").status_code == 429  # faked first entry
+    assert post(VALID, forwarded_for="9.9.9.9, 203.0.113.9").status_code == 429
 
 
 def test_register_rejects_get_and_large_bodies():

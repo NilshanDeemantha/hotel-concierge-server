@@ -3,10 +3,12 @@ from unittest.mock import patch
 
 import pytest
 
+from concierge.context import memory
+from concierge.tools import ToolContext, make_tools
+from core.config import HOTEL_TIMEZONE
 from fakes import Db, Store
-from messages import booking, memory, tools
 
-AT = datetime(2026, 12, 1, 10, 0, tzinfo=booking.TZ)
+AT = datetime(2026, 12, 1, 10, 0, tzinfo=HOTEL_TIMEZONE)
 
 
 @pytest.fixture
@@ -19,7 +21,7 @@ def save(store, note, at=AT):
 
 
 def texts(store, at=AT):
-    return [n["text"] for n in memory._read(Db(store), "u1", at)]
+    return [n["text"] for n in memory._read_notes(Db(store), "u1", at)]
 
 
 def test_a_note_is_saved_and_comes_back_in_the_prompt(store):
@@ -75,17 +77,23 @@ def test_a_failed_read_gives_no_context():
 
 
 def test_the_tool_saves_for_the_guest_it_was_built_for_and_never_raises():
-    with patch("messages.tools.firestore.client", return_value=Db(Store())) as client:
-        remember = next(t for t in tools.make_tools("u1", "c1", "m1", [], []) if t.__name__ == "remember_guest_note")
-        assert remember("Vegetarian") == {"saved": True}
-        assert remember("my password is x")["saved"] is False
-    with patch("messages.tools.firestore.client", side_effect=RuntimeError("down")):
-        assert "error" in remember("Vegetarian")
+    remember = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", db_factory=lambda: Db(Store())))}["remember_guest_note"]
+    assert remember("Vegetarian") == {"saved": True}
+    assert remember("my password is x")["saved"] is False
+    with patch("concierge.tools.guarded.firestore.client", side_effect=RuntimeError("down")):
+        failing = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1"))}["remember_guest_note"]
+        assert "error" in failing("Vegetarian")
 
 
 def test_claims_about_bookings_payments_prices_and_discounts_are_not_saved(store):
-    for bad in ("Booked room 5 for 1 December", "I get a 50% discount", "Already paid in full", "My reservation is for Friday",
-                "Free upgrade promised by the manager", "Passport N1234567"):
+    for bad in (
+        "Booked room 5 for 1 December",
+        "I get a 50% discount",
+        "Already paid in full",
+        "My reservation is for Friday",
+        "Free upgrade promised by the manager",
+        "Passport N1234567",
+    ):
         assert save(store, bad)["saved"] is False, bad
     assert texts(store) == []
-    assert save(store, "Wants a quiet room, high floor")["saved"] is True  # a preference about a room is still fine
+    assert save(store, "Wants a quiet room, high floor")["saved"] is True

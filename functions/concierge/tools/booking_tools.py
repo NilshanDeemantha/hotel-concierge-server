@@ -1,0 +1,110 @@
+"""Gemini toolset for creating bookings, resending payment links, and guest cancellations."""
+
+from bookings import service as booking_service
+from concierge.tools.guarded import ToolContext, guarded
+from core.enums import BookingStatus
+from payments import config as pay_config, refunds
+from repositories import rooms_repo
+
+
+def build_booking_tools(ctx: ToolContext) -> list:
+    """Builds booking, payment-link resend, and cancellation tools bound to `ctx`."""
+
+    def create_booking(room: str, check_in: str, check_out: str, guest_has_confirmed: bool) -> dict:
+        """Books one room for the guest. Call it as soon as the guest has said yes to the exact room, dates and total
+        price: the room may be taken by then, and this call checks that. If it fails, tell the guest exactly what it
+        returned and offer other rooms. Never say a room is unavailable or a booking failed without calling this.
+
+        Args:
+            room: the room number from check_availability (for example "202").
+            check_in: arrival date, YYYY-MM-DD.
+            check_out: departure date, YYYY-MM-DD.
+            guest_has_confirmed: true only if the guest has clearly confirmed this exact booking in the chat.
+        """
+        print(f"xenia create_booking: room={room!r} {check_in}..{check_out} confirmed={guest_has_confirmed!r}")
+        if guest_has_confirmed is not True:
+            return {"error": "Ask the guest to confirm the room, dates and total price first."}
+
+        def run() -> dict:
+            db = ctx.db()
+            made = booking_service.book_room(
+                db,
+                uid=ctx.uid,
+                conversation_id=ctx.conversation_id,
+                message_id=ctx.message_id,
+                room_id=rooms_repo.resolve_active_room_id(db, room),
+                check_in=check_in,
+                check_out=check_out,
+            )
+            ctx.effects.add_unique_booking(made)
+            return {
+                "reserved": True,
+                "reference": made["reference"],
+                "room": made["roomName"] or made["roomType"],
+                "totalLKR": made["totalLKR"],
+                "payBy": pay_config.format_time(made["paymentDeadline"]),
+                "note": (
+                    "The room is reserved but NOT confirmed until the guest pays. A message with the details and a "
+                    "separate message with the payment link are sent automatically."
+                ),
+            }
+
+        return guarded(run)
+
+    def send_payment_link(reference: str) -> dict:
+        """Sends the guest their payment link again, for a booking that is still waiting for payment. Call it when the
+        guest asks for the link again or says they lost it. The link is sent as a separate message automatically:
+        never write links yourself.
+
+        Args:
+            reference: the booking reference, for example "TB-1A2B3C".
+        """
+        def run() -> dict:
+            found = booking_service.find_guest_booking(ctx.db(), ctx.uid, reference)
+            if found.get("status") != BookingStatus.PAYMENT_PENDING:
+                return {"status": found.get("status"), "note": "Nothing is waiting for payment on this booking."}
+            ctx.effects.add_unique_resend(found)
+            return {
+                "status": BookingStatus.PAYMENT_PENDING,
+                "note": "The payment link is being sent as a separate message.",
+            }
+
+        return guarded(run)
+
+    def check_cancellation(reference: str) -> dict:
+        """Says what would happen if the guest cancelled this booking today: the refund in LKR and the percentage
+        deducted under the refund policy. It changes nothing. Call it when the guest wants to cancel or asks what
+        they would get back, then tell them the numbers and ask them to confirm before calling cancel_booking.
+
+        Args:
+            reference: the booking reference, for example "TB-1A2B3C".
+        """
+        return guarded(lambda: refunds.quote_for(booking_service.find_guest_booking(ctx.db(), ctx.uid, reference)))
+
+    def cancel_booking(reference: str, guest_has_confirmed: bool) -> dict:
+        """Cancels the guest's booking, releases the room and refunds what the refund policy allows. Call it only
+        after check_cancellation, once the guest has clearly said yes to the refund amount. A message with the
+        details is sent automatically.
+
+        Args:
+            reference: the booking reference, for example "TB-1A2B3C".
+            guest_has_confirmed: true only if the guest has clearly confirmed the cancellation and the refund amount.
+        """
+        print(f"xenia cancel_booking: {reference!r} confirmed={guest_has_confirmed!r}")
+        if guest_has_confirmed is not True:
+            return {"error": "Tell the guest the refund amount and ask them to confirm the cancellation first."}
+
+        def run() -> dict:
+            db = ctx.db()
+            found = booking_service.find_guest_booking(db, ctx.uid, reference)
+            quote = refunds.cancel(db, found)
+            ctx.effects.cancelled.append((found, quote))
+            return {
+                "cancelled": True,
+                "refundLKR": quote["refundLKR"],
+                "note": "The booking is cancelled. A message with the refund details follows automatically.",
+            }
+
+        return guarded(run)
+
+    return [create_booking, send_payment_link, check_cancellation, cancel_booking]

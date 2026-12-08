@@ -17,7 +17,7 @@ def call(handler, body=None, token="Bearer good", method="POST", raw=None):
         return guard.run(flask.request, handler)
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_missing_or_bad_token_is_401(verify):
     handler = MagicMock()
     assert call(handler, {}, token=None).status_code == 401
@@ -28,7 +28,7 @@ def test_missing_or_bad_token_is_401(verify):
     handler.assert_not_called()
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_valid_non_admin_is_403(verify):
     handler = MagicMock()
     for claims in [{"uid": "u"}, {"uid": "u", "admin": False}]:
@@ -37,7 +37,7 @@ def test_valid_non_admin_is_403(verify):
     handler.assert_not_called()
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_admin_reaches_handler(verify):
     verify.return_value = {"uid": "u", "admin": True}
     handler = MagicMock(return_value={"ok": 1})
@@ -47,14 +47,14 @@ def test_admin_reaches_handler(verify):
     assert response.get_json() == {"ok": 1}
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_verify_called_with_check_revoked(verify):
     verify.return_value = {"uid": "u", "admin": True}
     call(MagicMock(return_value={}), {})
     verify.assert_called_once_with("good", check_revoked=True)
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_method_size_and_body_rules(verify):
     verify.return_value = {"uid": "u", "admin": True}
     handler = MagicMock(return_value={})
@@ -66,7 +66,7 @@ def test_method_size_and_body_rules(verify):
     handler.assert_called_once_with({})
 
 
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_admin_error_and_crash(verify):
     verify.return_value = {"uid": "u", "admin": True}
     response = call(MagicMock(side_effect=guard.AdminError(409, "x")), {})

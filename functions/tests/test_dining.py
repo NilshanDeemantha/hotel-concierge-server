@@ -1,13 +1,14 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
+from core.errors import DiningError
+from dining import validation as dining
+from dining.validation import validate_order
 from fakes import Db, Store
-from messages import dining
-from messages.dining import DiningError, validate_order
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import seed_menu  # noqa: E402
 
@@ -29,7 +30,7 @@ def refused(db, meal, dishes, special_requests=None) -> str:
 
 
 def test_one_dish_of_each_course_is_accepted_and_totalled_in_meal_order(db):
-    order = validate_order(db, "Dinner", ["Soft drinks", "Beef steak", "Crab cakes", "Cheesecake"])  # any order, any case
+    order = validate_order(db, "Dinner", ["Soft drinks", "Beef steak", "Crab cakes", "Cheesecake"])
     assert order["meal"] == "dinner"
     assert [i["course"] for i in order["items"]] == ["starter", "main", "dessert", "drink"]
     assert order["totalLKR"] == 2900 + 4800 + 1400 + 500 and order["items"][0]["id"] == "dinner-crab-cakes"
@@ -37,12 +38,12 @@ def test_one_dish_of_each_course_is_accepted_and_totalled_in_meal_order(db):
 
 def test_a_shorter_order_and_the_dish_id_work(db):
     assert validate_order(db, "lunch", ["Fish and chips"])["totalLKR"] == 3200
-    assert validate_order(db, "lunch", ["lunch-fish-and-chips", "  FISH AND CHIPS "])["items"][0]["name"] == "Fish and chips"  # same dish twice is one
+    assert validate_order(db, "lunch", ["lunch-fish-and-chips", "  FISH AND CHIPS "])["items"][0]["name"] == "Fish and chips"
 
 
 @pytest.mark.parametrize("dishes, words", [
     (["Crab cakes", "Prawn cocktail"], "one starter"),
-    (["Beef steak", "Lamb chops"], "one main course"),   # a Sri Lankan and a western main are both mains
+    (["Beef steak", "Lamb chops"], "one main course"),
     (["Jaffna crab curry", "Lamb chops"], "one main course"),
     (["Cheesecake", "Crème brûlée"], "one dessert"),
     (["Soft drinks", "Fresh juice"], "one drink"),
@@ -54,7 +55,7 @@ def test_two_dishes_of_the_same_course_are_refused_naming_both(db, dishes, words
 
 
 def test_a_dish_of_another_meal_is_refused_and_says_where_it_is(db):
-    message = refused(db, "dinner", ["Beef steak", "Fish cutlets (4)"])   # a lunch starter in a dinner order
+    message = refused(db, "dinner", ["Beef steak", "Fish cutlets (4)"])
     assert "Fish cutlets (4) is on the lunch menu, not the dinner menu" in message and "one meal only" in message
     assert "breakfast menu, not the lunch" in refused(db, "lunch", ["Full English"])
 
@@ -70,7 +71,7 @@ def test_unknown_dishes_unavailable_dishes_and_empty_orders_are_refused(db):
     assert "Tell me which dishes" in refused(db, "dinner", ["", "  "])
     db.store.docs["menuItems/dinner-beef-steak"]["available"] = False
     assert "Beef steak is not available" in refused(db, "dinner", ["Beef steak"])
-    db.store.docs["menuItems/dinner-cheesecake"].pop("available")  # a dish with no flag is not offered
+    db.store.docs["menuItems/dinner-cheesecake"].pop("available")
     assert "not available" in refused(db, "dinner", ["Cheesecake"])
 
 
@@ -97,14 +98,14 @@ def test_typos_capital_letters_accents_and_plurals_are_forgiven_and_the_real_nam
 def test_the_same_forgiveness_applies_to_dishes_of_other_menus_and_punctuation(db):
     assert validate_order(db, "lunch", ["ploughmans platter"])["items"][0]["name"] == "Ploughman's platter"
     assert validate_order(db, "breakfast", ["egg hopper"])["items"][0]["name"] == "Egg hoppers (2)"
-    assert "lunch menu, not the dinner menu" in refused(db, "dinner", ["fish cutlet"])   # a typo of a lunch dish is still a lunch dish
+    assert "lunch menu, not the dinner menu" in refused(db, "dinner", ["fish cutlet"])
 
 
 def test_a_guess_is_never_made_between_two_close_dishes_or_for_something_else(db):
     assert "not sure" in refused(db, "dinner", ["Crab"]) or "could not find" in refused(db, "dinner", ["Crab"])
     for far in ("Beef Wellington", "pizza", "steak house special", "x"):
         assert "could not find" in refused(db, "dinner", [far])
-    two = validate_order(db, "dinner", ["Beef steak", "Soft drink"])   # a typo never lets two dishes of a course through
+    two = validate_order(db, "dinner", ["Beef steak", "Soft drink"])
     assert [i["name"] for i in two["items"]] == ["Beef steak", "Soft drinks"]
     assert "only one starter" in refused(db, "dinner", ["crab cake", "prawn coctail"])
 
@@ -118,7 +119,7 @@ def test_a_special_request_stays_with_its_dish_whatever_order_the_dishes_are_sor
     order = validate_order(db, "dinner", ["Cheesecake", "Beef steak", "Crab cakes"], ["low sugar", "", "less spicy please"])
     notes = {i["name"]: i["specialRequest"] for i in order["items"]}
     assert notes == {"Crab cakes": "less spicy please", "Beef steak": "", "Cheesecake": "low sugar"}
-    assert [i["course"] for i in order["items"]] == ["starter", "main", "dessert"]   # sorted by course, notes kept with their dish
+    assert [i["course"] for i in order["items"]] == ["starter", "main", "dessert"]
 
 
 def test_no_special_requests_gives_empty_ones_and_the_note_for_a_repeated_dish_is_kept(db):

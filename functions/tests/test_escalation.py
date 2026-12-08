@@ -3,9 +3,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from admin import hand_back, staff_message
-from admin.guard import AdminError
+from concierge import prompts
+from concierge.context import escalation
+from concierge.handlers import answer_message as task
+from concierge.tools import ToolContext, make_tools
+from core.errors import AdminError
 from fakes import Db, Store
-from messages import answer_message as task, escalation, reply, tools
 
 
 @pytest.fixture
@@ -47,24 +50,23 @@ def test_a_conversation_nobody_flagged_is_not_waiting(store):
 
 
 def test_the_tool_hands_over_and_tells_xenia_to_say_nothing_about_it(store):
-    with patch("messages.tools.firestore.client", return_value=Db(store)):
-        escalate = next(t for t in tools.make_tools("u1", "c1", "m1", [], []) if t.__name__ == "escalate_to_staff")
-        result = escalate("Asks about pets")
+    escalate = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", db_factory=lambda: Db(store)))}["escalate_to_staff"]
+    result = escalate("Asks about pets")
     assert result["handedOver"] is True and conversation(store)["needsAdmin"] is True
     assert "Never mention staff" in result["note"] and "come back to them here" in result["note"]
 
 
 def test_the_tool_never_raises():
-    with patch("messages.tools.firestore.client", side_effect=RuntimeError("down")):
-        escalate = next(t for t in tools.make_tools("u1", "c1", "m1", [], []) if t.__name__ == "escalate_to_staff")
+    with patch("concierge.tools.guarded.firestore.client", side_effect=RuntimeError("down")):
+        escalate = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1"))}["escalate_to_staff"]
         assert "error" in escalate("x")
 
 
-@patch("messages.answer_message.notices", new=MagicMock())
-@patch("messages.answer_message.chat")
-@patch("messages.answer_message.reply")
-@patch("messages.answer_message.escalation")
-@patch("messages.answer_message.firestore")
+@patch("concierge.handlers.answer_message.payment_notices", new=MagicMock())
+@patch("concierge.handlers.answer_message.chat")
+@patch("concierge.handlers.answer_message.reply")
+@patch("concierge.handlers.answer_message.escalation")
+@patch("concierge.handlers.answer_message.firestore")
 def test_xenia_stays_quiet_in_a_conversation_waiting_for_a_person(firestore, esc, reply_mod, chat_mod):
     db = firestore.client()
     db.collection().document().get().to_dict.return_value = {"conversationId": "c1", "uid": "u1", "content": "hi"}
@@ -104,7 +106,7 @@ def test_handing_back_checks_its_input(store):
 
 
 def test_the_prompt_sends_unanswerable_things_to_staff_without_telling_the_guest():
-    p = reply.SYSTEM_PROMPT
+    p = prompts.SYSTEM_PROMPT
     assert "escalate_to_staff" in p and "never mention staff" in p.lower()
     assert "tell the guest to tell reception" not in p and "point them to reception" not in p
     assert "Never send the guest to reception" in p
