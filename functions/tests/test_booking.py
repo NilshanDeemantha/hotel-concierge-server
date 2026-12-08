@@ -52,7 +52,29 @@ def book(db, uid="u1", msg="m1", room="r1", a="2026-12-20", b="2026-12-23"):
         room_id=room,
         check_in=a,
         check_out=b,
+        adults=2,
+        children=1,
     )
+
+
+def test_a_booking_saves_who_is_staying_and_needs_a_sensible_party(world):
+    _, db = world
+    made = book(db)
+    assert made["adults"] == 2 and made["children"] == 1 and booking_messages.party_text(made) == "2 adults and 1 child"
+    assert booking_messages.party_text({"adults": 1}) == "1 adult" and booking_messages.party_text({}) == ""
+    for adults, children in ((0, 0), (7, 0), (1, -1), (None, 0), (1, 9), (True, 0)):
+        with pytest.raises(BookingError):
+            booking_service.book_room(
+                db,
+                uid="u2",
+                conversation_id="c",
+                message_id="mx",
+                room_id="r2",
+                check_in="2026-12-20",
+                check_out="2026-12-21",
+                adults=adults,
+                children=children,
+            )
 
 
 def test_list_rooms_groups_active_rooms_by_type(world):
@@ -180,7 +202,7 @@ def test_confirmation_text_has_the_exact_details(world):
     _, db = world
     text = booking_messages.confirmation_text(book(db))
     for part in (
-        "TB-", "Ocean Breeze", "room 202", "3 nights", "20 December 2026", "23 December 2026",
+        "TB-", "Ocean Breeze", "room 202", "2 adults and 1 child", "3 nights", "20 December 2026", "23 December 2026",
         "LKR 96,000", "LKR 32,000 per night", "from 14:00", "by 11:00", "reserved",
         "will be confirmed when you pay", "Sri Lanka time", "cancelled automatically",
     ):
@@ -190,26 +212,51 @@ def test_confirmation_text_has_the_exact_details(world):
 def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
     _, db = world
     effects = ReplyEffects()
-    tools_map = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", effects=effects, db_factory=lambda: db))}
-    assert set(tools_map) == {
-        "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-        "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
-        "check_dining_order", "place_dining_request", "remember_guest_note", "escalate_to_staff",
-    }
-    assert "error" in tools_map["create_booking"]("r1", "2026-12-20", "2026-12-23", False) and not effects.booked
-    assert "error" in tools_map["check_availability"]("2026-12-23", "2026-12-20")
-    ok = tools_map["create_booking"]("202", "2026-12-20", "2026-12-23", True)
-    assert ok["reserved"] and "payBy" in ok and len(effects.booked) == 1
-    tools_map["create_booking"]("Ocean Breeze", "2026-12-20", "2026-12-23", True)
-    assert len(effects.booked) == 1
+    readback = [
+        {"role": "user", "content": "yes"},
+        {"role": "assistant", "content": "Room 202 from 20 to 23 December for 2 adults and 1 child: LKR 96,000 in total. Shall I book it?"},
+    ]
+    with patch("concierge.tools.booking_tools.chat.recent_messages", return_value=readback):
+        tools_map = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", effects=effects, db_factory=lambda: db))}
+        assert set(tools_map) == {
+            "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
+            "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
+            "check_dining_order", "place_dining_request", "remember_guest_note", "escalate_to_staff",
+        }
+        assert "error" in tools_map["create_booking"]("r1", "2026-12-20", "2026-12-23", 2, 1, False) and not effects.booked
+        assert "error" in tools_map["check_availability"]("2026-12-23", "2026-12-20")
+        ok = tools_map["create_booking"]("202", "2026-12-20", "2026-12-23", 2, 1, True)
+        assert ok["reserved"] and "payBy" in ok and len(effects.booked) == 1
+        tools_map["create_booking"]("Ocean Breeze", "2026-12-20", "2026-12-23", 2, 1, True)
+        assert len(effects.booked) == 1
 
-    taken = {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m2", db_factory=lambda: db))}["create_booking"]("202", "2026-12-21", "2026-12-22", True)
-    assert "error" in taken
-    assert "error" in {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m3", db_factory=lambda: db))}["create_booking"]("999", "2026-12-21", "2026-12-22", True)
-    assert "error" in {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m4", db_factory=lambda: db))}["create_booking"]("", "2026-12-21", "2026-12-22", True)
+        taken = {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m2", db_factory=lambda: db))}["create_booking"]("202", "2026-12-21", "2026-12-22", 1, 0, True)
+        assert "error" in taken
+        assert "error" in {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m3", db_factory=lambda: db))}["create_booking"]("999", "2026-12-21", "2026-12-22", 1, 0, True)
+        assert "error" in {f.__name__: f for f in make_tools(ToolContext("u2", "c2", "m4", db_factory=lambda: db))}["create_booking"]("", "2026-12-21", "2026-12-22", 1, 0, True)
 
     with patch("concierge.tools.guarded.firestore.client", side_effect=RuntimeError("down")):
         assert "error" in {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m9"))}["list_rooms"]()
+
+
+def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(world):
+    store, db = world
+    full = "Room 202 from 20 to 23 December for 2 adults and no children: LKR 96,000 in total. Shall I book it?"
+    assert booking_validation.read_back_problem(full, "202", "2026-12-20", "2026-12-23") == ""
+    for text in (
+        "",
+        "Which room and how many adults and children? Room 202 is LKR 32,000, room 101 LKR 18,500, 20 to 23 December",
+        "Room 202, 20 to 23 December, LKR 96,000. Shall I book it?",  # no word about who is staying
+        "Room 101 from 20 to 23 December for 2 adults and 1 child: LKR 96,000",
+        "Room 202 for 2 adults and 1 child: LKR 96,000 in total",  # no dates
+    ):
+        assert booking_validation.read_back_problem(text, "202", "2026-12-20", "2026-12-23").startswith("Not yet")
+
+    no_readback = [{"role": "assistant", "content": "Which room?"}, {"role": "user", "content": "just book it"}]
+    with patch("concierge.tools.booking_tools.chat.recent_messages", return_value=no_readback):
+        create_booking = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "mq", db_factory=lambda: db))}["create_booking"]
+        asked = create_booking("202", "2026-12-20", "2026-12-23", 2, 0, True)
+    assert asked["error"].startswith("Not yet") and not [k for k in store.docs if k.startswith("bookings/")]
 
 
 def test_resolve_room_by_number_name_or_id_and_only_active_rooms(world):

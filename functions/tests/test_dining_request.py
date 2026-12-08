@@ -187,3 +187,15 @@ def test_the_tools_pass_special_requests_through_and_keep_them_out_of_the_prompt
     assert effects.dining_made[0]["items"][0]["specialRequest"] == "less spicy"
     assert "special_requests" in prompts.SYSTEM_PROMPT and "never promise it can be done" in prompts.SYSTEM_PROMPT
     assert "Never say a dish is not on the menu" in prompts.SYSTEM_PROMPT and "even if the names look wrong" in prompts.SYSTEM_PROMPT
+
+
+def test_check_dining_order_flags_multi_guest_stays_and_leaves_solo_stays_quiet(store):
+    store.docs["bookings/b1"] = {**STAY, "adults": 2, "children": 1}
+    with patch.object(dr, "now", return_value=DURING):
+        check = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", db_factory=lambda: Db(store)))}["check_dining_order"]
+        group = check("dinner", ORDER["dishes"])
+        assert group["guests"] == "2 adults and 1 child" and "ask once who this order is for" in group["note"]
+
+        store.docs["bookings/b1"] = {**STAY, "adults": 1, "children": 0}
+        solo = check("dinner", ORDER["dishes"])
+        assert "guests" not in solo and "note" not in solo

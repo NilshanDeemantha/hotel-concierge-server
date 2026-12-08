@@ -1,7 +1,17 @@
-"""Deterministic guest-facing confirmation text for bookings."""
+"""Deterministic guest-facing confirmation text and party formatting for bookings."""
 
 from utils.datetime_utils import format_hotel_time, format_long_date
 from utils.formatting import format_lkr, pluralize
+
+
+def party_text(booking: dict) -> str:
+    """Formats party size like '2 adults and 1 child', or '' for older bookings without party counts."""
+    adults = booking.get("adults")
+    children = booking.get("children") or 0
+    if not adults:
+        return ""
+    text = f"{adults} {pluralize(adults, 'adult')}"
+    return text + (f" and {children} {pluralize(children, 'child', 'children')}" if children else "")
 
 
 def confirmation_text(booking: dict) -> str:
@@ -10,10 +20,12 @@ def confirmation_text(booking: dict) -> str:
     check_out = format_long_date(booking["checkOut"])
     nights_word = pluralize(booking["nights"], "night")
     room_label = booking["roomName"] or booking["roomType"]
+    party = party_text(booking)
+    party_prefix = f"{party} for " if party else ""
 
     return (
         f"Your room is reserved, and will be confirmed when you pay. Reference {booking['reference']}: {room_label} "
-        f"({booking['roomType']}, room {booking['roomNumber']}) for {booking['nights']} {nights_word}, "
+        f"({booking['roomType']}, room {booking['roomNumber']}) for {party_prefix}{booking['nights']} {nights_word}, "
         f"{check_in} to {check_out}, {format_lkr(booking['totalLKR'])} in total "
         f"({format_lkr(booking['pricePerNightLKR'])} per night). "
         f"Check-in is from {booking['checkInTime']} on {check_in} and check-out is by {booking['checkOutTime']} "

@@ -5,7 +5,7 @@ from datetime import date
 from firebase_admin import firestore
 
 from bookings.constants import MAX_AVAILABILITY_NOTE_CHARS, MAX_UPCOMING_PER_GUEST
-from bookings.validation import parse_stay, today
+from bookings.validation import parse_stay, today, validate_party
 from core.config import DEFAULT_CHECK_IN_TIME, DEFAULT_CHECK_OUT_TIME
 from core.enums import AvailabilityStatus, BookingStatus, Collection
 from core.errors import BookingError
@@ -91,8 +91,11 @@ def book_room(
     room_id: str,
     check_in: str,
     check_out: str,
+    adults: int,
+    children: int = 0,
 ) -> dict:
     """Reserves a room across `check_in..check_out` inside a single Firestore transaction."""
+    validate_party(adults, children)
     nights = parse_stay(check_in, check_out)
     bid = booking_id(message_id, room_id, check_in, check_out)
     _enforce_guest_booking_caps(db, uid, bid)
@@ -105,6 +108,8 @@ def book_room(
         "checkIn": check_in,
         "checkOut": check_out,
         "nights": len(nights),
+        "adults": adults,
+        "children": children,
         "status": BookingStatus.PAYMENT_PENDING.value,
         "paymentDeadline": utc_now() + pay_config.PAYMENT_WINDOW,
         "bookingId": bid,

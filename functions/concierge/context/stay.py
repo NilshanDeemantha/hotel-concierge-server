@@ -5,6 +5,7 @@ from datetime import datetime
 from firebase_admin import firestore
 
 from bookings.constants import MAX_UPCOMING_PER_GUEST
+from bookings.messages import party_text
 from concierge.constants import LIVE_BOOKING_STATUSES
 from core.enums import BookingStatus
 from repositories import bookings_repo
@@ -21,10 +22,11 @@ def _format_booking_line(booking: dict, at: datetime) -> str:
         state = "reserved, waiting for payment"
 
     room_label = booking.get("roomName") or booking.get("roomType")
+    party = party_text(booking) or "party not recorded"
     return (
         f"- {booking.get('reference')}: {room_label} (room {booking.get('roomNumber')}), "
         f"{booking.get('checkIn')} to {booking.get('checkOut')}, {booking.get('nights')} nights, "
-        f"{format_lkr(booking.get('totalLKR', 0))}, {state}. "
+        f"{party}, {format_lkr(booking.get('totalLKR', 0))}, {state}. "
         f"Check-in from {booking.get('checkInTime')}, check-out by {booking.get('checkOutTime')}."
     )
 

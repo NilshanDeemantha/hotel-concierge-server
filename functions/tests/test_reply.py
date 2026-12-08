@@ -193,3 +193,14 @@ def test_the_prompt_carries_the_check_times_and_travel_times_so_they_are_never_g
 def test_the_prompt_stops_xenia_guessing_beds_and_extra_bed_prices():
     p = prompts.SYSTEM_PROMPT
     assert "never guess a bed" in p and "never state one" in p and "Extra bed on request (paid)" in p
+
+
+def test_the_prompt_asks_who_is_staying_and_who_an_order_is_for():
+    p = prompts.SYSTEM_PROMPT
+    assert "how many adults and how many children" in p and "Never guess the number of adults or children" in p
+    assert "ask who the order is for" in p
+
+
+def test_the_prompt_needs_a_read_back_and_asks_about_children_before_booking():
+    p = prompts.SYSTEM_PROMPT
+    assert "ask if any children are joining, and never assume none" in p and "a booking request is not a confirmation" in p

@@ -1,5 +1,6 @@
 """Gemini toolset for à la carte menu delivery, dish listing, order validation, and dining requests."""
 
+from bookings import messages as booking_messages
 from concierge.constants import DISH_PUBLIC_FIELDS
 from concierge.tools.guarded import ToolContext, guarded
 from core.errors import DiningError
@@ -69,7 +70,15 @@ def build_dining_tools(ctx: ToolContext) -> list:
             stay = dining_service.active_stay(db, ctx.uid, dining_service.now())
             if not stay:
                 raise DiningError(dining_constants.NO_ACTIVE_STAY_ERROR)
-            return {**order, "room": stay["roomNumber"]}
+            party = booking_messages.party_text(stay)
+            note = ""
+            if (stay.get("adults") or 0) + (stay.get("children") or 0) > 1:
+                note = (
+                    f"The stay is for {party}, but an order is one person's meal (one dish per course). Before asking "
+                    "the guest to confirm, ask once who this order is for and what the others will have; they may order "
+                    "for the others too, or say they will not."
+                )
+            return {**order, "room": stay["roomNumber"], **({"guests": party, "note": note} if note else {})}
 
         return guarded(run)
 
