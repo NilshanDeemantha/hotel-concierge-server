@@ -16,7 +16,7 @@ from repositories import rooms_repo
 ROOM = {
     "number": "202",
     "name": "Ocean Breeze",
-    "type": "Sea View Deluxe",
+    "type": "Deluxe Room",
     "price": 32000,
     "active": True,
     "amenities": ["Sea view", "Wi-Fi"],
@@ -30,7 +30,7 @@ ROOM = {
 def world():
     store = Store()
     store.put("rooms/r1", ROOM)
-    store.put("rooms/r2", {**ROOM, "number": "101", "name": "Garden Terrace", "type": "Garden Room", "price": 18500})
+    store.put("rooms/r2", {**ROOM, "number": "101", "name": "Palm Terrace", "type": "Standard Room", "price": 18500})
     store.put("rooms/r3", {**ROOM, "number": "999", "active": False})
     store.put("users/u1", {"name": "Amara Perera"})
     store.put("users/u2", {"name": "Daniel Fernando"})
@@ -80,8 +80,8 @@ def test_a_booking_saves_who_is_staying_and_needs_a_sensible_party(world):
 def test_list_rooms_groups_active_rooms_by_type(world):
     _, db = world
     types = catalog.list_rooms(db)["roomTypes"]
-    assert set(types) == {"Sea View Deluxe", "Garden Room"}
-    room = types["Sea View Deluxe"][0]
+    assert set(types) == {"Deluxe Room", "Standard Room"}
+    room = types["Deluxe Room"][0]
     assert room["pricePerNightLKR"] == 32000 and room["features"] == ["Sea view", "Wi-Fi"] and room["checkInTime"] == "14:00"
 
 
@@ -93,7 +93,7 @@ def test_find_rooms_hides_taken_nights_and_prices_the_stay(world):
     book(db)
     assert {r["roomId"] for r in catalog.find_rooms(db, "2026-12-22", "2026-12-24")["freeRooms"]} == {"r2"}
     assert {r["roomId"] for r in catalog.find_rooms(db, "2026-12-23", "2026-12-24")["freeRooms"]} == {"r1", "r2"}
-    assert [r["roomId"] for r in catalog.find_rooms(db, "2026-12-20", "2026-12-23", "garden room")["freeRooms"]] == ["r2"]
+    assert [r["roomId"] for r in catalog.find_rooms(db, "2026-12-20", "2026-12-23", "standard room")["freeRooms"]] == ["r2"]
 
 
 def test_find_rooms_checks_across_a_month_end(world):

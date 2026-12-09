@@ -64,7 +64,7 @@ def db():
         c = client.return_value
         cols = {"rooms": MagicMock(), "availability": MagicMock()}
         c.collection.side_effect = cols.__getitem__
-        cols["rooms"].document.return_value.get.return_value = snap(number="101", type="Garden Room", active=True)
+        cols["rooms"].document.return_value.get.return_value = snap(number="101", type="Standard Room", active=True)
         refs = {}
 
         def ref(id):
@@ -88,7 +88,7 @@ def test_set_availability_unknown_room_is_404(db):
 
 
 def test_set_availability_inactive_room_cannot_be_booked(db):
-    db.cols["rooms"].document.return_value.get.return_value = snap(number="101", type="Garden Room", active=False)
+    db.cols["rooms"].document.return_value.get.return_value = snap(number="101", type="Standard Room", active=False)
     raises(409, av.set_availability, BODY)
     raises(409, av.set_availability, {**BODY, "status": "blocked"})
     db.tx.set.assert_not_called()

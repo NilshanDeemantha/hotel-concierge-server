@@ -39,7 +39,7 @@ def build_room_tools(ctx: ToolContext) -> list:
         Args:
             check_in: arrival date, YYYY-MM-DD.
             check_out: departure date, YYYY-MM-DD, after check_in. The night of the departure date is not used.
-            room_type: optional room type name such as "Garden Room"; leave empty for all types.
+            room_type: optional room type name such as "Standard Room" or "Villa"; leave empty for all types.
         """
         return guarded(lambda: catalog.find_rooms(ctx.db(), check_in, check_out, room_type))
 
