@@ -50,7 +50,7 @@ def booking(**changes):
         "reference": "TB-AAAAAA",
         "roomNumber": "202",
         "roomName": "Ocean Breeze",
-        "roomType": "Sea View Deluxe",
+        "roomType": "Deluxe Room",
         "pricePerNightLKR": 32000,
         "totalLKR": 96000,
         "checkInTime": "14:00",

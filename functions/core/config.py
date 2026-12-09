@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from firebase_functions import options
 
-from core.enums import Amenity, RoomType
+from core.enums import ROOM_TYPE_DEFAULT_AMENITIES, Amenity, RoomType
 
 REGION = "asia-south1"
 HOTEL_TIMEZONE = ZoneInfo("Asia/Colombo")
@@ -44,3 +44,7 @@ MEMORY_RETENTION = timedelta(days=365)
 # Derived directly from StrEnums so every array/tuple stays in sync with enum definitions.
 ROOM_TYPES = RoomType.values()
 AMENITIES = Amenity.values()
+DEFAULT_AMENITIES_BY_ROOM_TYPE = {
+    room_type.value: tuple(amenity.value for amenity in amenities)
+    for room_type, amenities in ROOM_TYPE_DEFAULT_AMENITIES.items()
+}

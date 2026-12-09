@@ -26,7 +26,7 @@ def photos(room_id="r1", n=5):
     return [f"{ROOM_PHOTO_URL_PREFIX}{room_id}%2F{i}.jpg?alt=media&token=t" for i in range(n)]
 
 
-ROOM = {"id": "r1", "number": "101", "name": "Palm Room", "type": "Garden Room", "price": 15000, "photos": photos()}
+ROOM = {"id": "r1", "number": "101", "name": "Palm Room", "type": "Standard Room", "price": 15000, "photos": photos()}
 SAVED = {**ROOM, "amenities": [], "notice": "", "active": True}
 
 
@@ -44,7 +44,7 @@ def test_validate_room():
     bad_cases = [
         {"id": None}, {"id": ""}, {"id": "a/b"}, {"id": "x" * 41},
         {"number": ""}, {"number": "x" * 11}, {"number": "1 2"}, {"number": 5},
-        {"type": "Nope"}, {"active": "yes"}, {"name": " "}, {"name": "x" * 61}, {"name": 5},
+        {"type": "Nope"}, {"type": "Garden Room"}, {"type": "Sea View Deluxe"}, {"active": "yes"}, {"name": " "}, {"name": "x" * 61}, {"name": 5},
         {"amenities": ["Jacuzzi"]}, {"amenities": ["Wardrobe", "Wardrobe"]}, {"amenities": "Wardrobe"},
         {"amenities": ["Non-smoking", "Smoking allowed"]},
         {"price": 0}, {"price": -5}, {"price": 99.5}, {"price": "100"}, {"price": True},
@@ -91,3 +91,12 @@ def test_bed_types_and_the_paid_extra_bed_are_facilities():
     assert room_validation.validate_room({**ROOM, "amenities": beds})["amenities"] == beds
     with pytest.raises(AdminError):
         room_validation.validate_room({**ROOM, "amenities": ["Extra bed on request"]})
+
+
+def test_all_supported_room_types_validate():
+    from core.enums import RoomType, default_amenities_for
+
+    for room_type in RoomType:
+        defaults = default_amenities_for(room_type)
+        saved = room_validation.validate_room({**ROOM, "type": room_type.value, "amenities": defaults})
+        assert saved["type"] == room_type.value and saved["amenities"] == defaults

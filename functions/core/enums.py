@@ -41,9 +41,15 @@ class Collection(BaseStrEnum):
 class RoomType(BaseStrEnum):
     """Room categories (must match firestore.rules and hotel-concierge-web)."""
 
-    GARDEN_ROOM = "Garden Room"
-    SEA_VIEW_DELUXE = "Sea View Deluxe"
+    STANDARD_ROOM = "Standard Room"
+    DELUXE_ROOM = "Deluxe Room"
+    DELUXE_SUITE = "Deluxe Suite"
+    PREMIUM_ROOM = "Premium Room"
+    PREMIUM_SUITE = "Premium Suite"
+    LUXURY_ROOM = "Luxury Room"
+    LUXURY_SUITE = "Luxury Suite"
     FAMILY_SUITE = "Family Suite"
+    VILLA = "Villa"
 
 
 class Amenity(BaseStrEnum):
@@ -87,6 +93,223 @@ class Amenity(BaseStrEnum):
     PETS_ALLOWED = "Pets allowed"
     NON_SMOKING = "Non-smoking"
     SMOKING_ALLOWED = "Smoking allowed"
+    PRIVATE_TERRACE = "Private terrace"
+    PRIVATE_PLUNGE_POOL = "Private plunge pool"
+    PRIVATE_GARDEN = "Private garden"
+    LIVING_AREA = "Living area"
+    DINING_AREA = "Dining area"
+    KITCHENETTE = "Kitchenette"
+    COFFEE_MACHINE = "Coffee machine"
+    MINIBAR = "Minibar"
+    BATHROBE = "Bathrobe"
+    RAIN_SHOWER = "Rain shower"
+    OUTDOOR_SHOWER = "Outdoor shower"
+    CONNECTING_ROOMS = "Connecting rooms"
+    SOUNDPROOFING = "Soundproofing"
+    BLUETOOTH_SPEAKER = "Bluetooth speaker"
+    BUTLER_SERVICE = "Butler service"
+    BEACH_ACCESS = "Beach access"
+
+
+CORE_ROOM_AMENITIES: tuple[Amenity, ...] = (
+    Amenity.AIR_CONDITIONING,
+    Amenity.WARDROBE,
+    Amenity.WIFI,
+    Amenity.HOT_WATER,
+    Amenity.MINI_FRIDGE,
+    Amenity.TEA_AND_COFFEE,
+    Amenity.SAFE,
+    Amenity.PRIVATE_BATHROOM,
+    Amenity.FREE_TOILETRIES,
+    Amenity.TOWELS,
+    Amenity.DAILY_HOUSEKEEPING,
+    Amenity.BREAKFAST_INCLUDED,
+    Amenity.NON_SMOKING,
+)
+
+
+def _canonical_amenities(*extras: Amenity) -> tuple[Amenity, ...]:
+    """Combines core essentials and room-specific amenities in canonical `Amenity` order."""
+    selected = frozenset((*CORE_ROOM_AMENITIES, *extras))
+    return tuple(amenity for amenity in Amenity if amenity in selected)
+
+
+ROOM_TYPE_DEFAULT_AMENITIES: dict[RoomType, tuple[Amenity, ...]] = {
+    RoomType.STANDARD_ROOM: _canonical_amenities(
+        Amenity.QUEEN_BED,
+        Amenity.CEILING_FAN,
+        Amenity.GARDEN_VIEW,
+        Amenity.PRIVATE_TERRACE,
+    ),
+    RoomType.DELUXE_ROOM: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TV,
+        Amenity.BALCONY,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.HAIR_DRYER,
+        Amenity.RAIN_SHOWER,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.DELUXE_SUITE: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TV,
+        Amenity.BALCONY,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.LIVING_AREA,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.SOUNDPROOFING,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.PREMIUM_ROOM: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TV,
+        Amenity.DESK,
+        Amenity.BALCONY,
+        Amenity.SEA_VIEW,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.COFFEE_MACHINE,
+        Amenity.MINIBAR,
+        Amenity.SOUNDPROOFING,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.PREMIUM_SUITE: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TV,
+        Amenity.SATELLITE_CHANNELS,
+        Amenity.DESK,
+        Amenity.BALCONY,
+        Amenity.PRIVATE_TERRACE,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.LIVING_AREA,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.COFFEE_MACHINE,
+        Amenity.MINIBAR,
+        Amenity.BLUETOOTH_SPEAKER,
+        Amenity.SOUNDPROOFING,
+        Amenity.EXTRA_BED,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.LUXURY_ROOM: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.CEILING_FAN,
+        Amenity.TV,
+        Amenity.SATELLITE_CHANNELS,
+        Amenity.BALCONY,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.COFFEE_MACHINE,
+        Amenity.MINIBAR,
+        Amenity.BLUETOOTH_SPEAKER,
+        Amenity.SOUNDPROOFING,
+        Amenity.BEACH_ACCESS,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.LUXURY_SUITE: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.CEILING_FAN,
+        Amenity.TV,
+        Amenity.SATELLITE_CHANNELS,
+        Amenity.DESK,
+        Amenity.BALCONY,
+        Amenity.PRIVATE_TERRACE,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.LIVING_AREA,
+        Amenity.DINING_AREA,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.OUTDOOR_SHOWER,
+        Amenity.PRIVATE_PLUNGE_POOL,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.COFFEE_MACHINE,
+        Amenity.MINIBAR,
+        Amenity.BLUETOOTH_SPEAKER,
+        Amenity.SOUNDPROOFING,
+        Amenity.BEACH_ACCESS,
+        Amenity.BUTLER_SERVICE,
+        Amenity.EXTRA_BED,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.FAMILY_SUITE: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TWO_SINGLE_BEDS,
+        Amenity.CONNECTING_ROOMS,
+        Amenity.TV,
+        Amenity.SATELLITE_CHANNELS,
+        Amenity.BALCONY,
+        Amenity.SEA_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.LIVING_AREA,
+        Amenity.DINING_AREA,
+        Amenity.BATHTUB,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.EXTRA_BED,
+        Amenity.ROOM_SERVICE,
+    ),
+    RoomType.VILLA: _canonical_amenities(
+        Amenity.KING_BED,
+        Amenity.TWO_SINGLE_BEDS,
+        Amenity.CEILING_FAN,
+        Amenity.TV,
+        Amenity.SATELLITE_CHANNELS,
+        Amenity.PRIVATE_TERRACE,
+        Amenity.PRIVATE_GARDEN,
+        Amenity.PRIVATE_PLUNGE_POOL,
+        Amenity.GARDEN_VIEW,
+        Amenity.POOL_VIEW,
+        Amenity.SEATING_AREA,
+        Amenity.LIVING_AREA,
+        Amenity.DINING_AREA,
+        Amenity.KITCHENETTE,
+        Amenity.BATHTUB,
+        Amenity.RAIN_SHOWER,
+        Amenity.OUTDOOR_SHOWER,
+        Amenity.BATHROBE,
+        Amenity.SLIPPERS,
+        Amenity.HAIR_DRYER,
+        Amenity.IRON,
+        Amenity.COFFEE_MACHINE,
+        Amenity.MINIBAR,
+        Amenity.BLUETOOTH_SPEAKER,
+        Amenity.SOUNDPROOFING,
+        Amenity.BEACH_ACCESS,
+        Amenity.BUTLER_SERVICE,
+        Amenity.FREE_PARKING,
+        Amenity.ROOM_SERVICE,
+    ),
+}
+
+
+def default_amenities_for(room_type: RoomType) -> list[str]:
+    """Returns the default checked amenities list for a given room type."""
+    return [amenity.value for amenity in ROOM_TYPE_DEFAULT_AMENITIES[room_type]]
 
 
 class AvailabilityStatus(BaseStrEnum):

@@ -7,8 +7,9 @@ from admin import constants as admin_constants
 from bookings import constants as booking_constants
 from concierge import constants as concierge_constants
 from concierge.prompts import SECTIONS_DIR, SYSTEM_PROMPT, load_system_prompt
-from core.config import AMENITIES, HOTEL_TIMEZONE, ROOM_TYPES
+from core.config import AMENITIES, DEFAULT_AMENITIES_BY_ROOM_TYPE, HOTEL_TIMEZONE, ROOM_TYPES
 from core.enums import (
+    ROOM_TYPE_DEFAULT_AMENITIES,
     Amenity,
     AvailabilityStatus,
     BaseStrEnum,
@@ -21,6 +22,7 @@ from core.enums import (
     PromptSection,
     RoomType,
     StripeEventType,
+    default_amenities_for,
 )
 from core.http import client_ip
 from dining import constants as dining_constants
@@ -95,11 +97,23 @@ def test_client_ip_extracts_last_forwarded_entry():
 
 
 def test_base_str_enum_helpers_and_string_interoperability():
+    expected_room_types = (
+        "Standard Room",
+        "Deluxe Room",
+        "Deluxe Suite",
+        "Premium Room",
+        "Premium Suite",
+        "Luxury Room",
+        "Luxury Suite",
+        "Family Suite",
+        "Villa",
+    )
     assert issubclass(RoomType, BaseStrEnum)
-    assert RoomType.values() == ("Garden Room", "Sea View Deluxe", "Family Suite")
-    assert RoomType.value_list() == ["Garden Room", "Sea View Deluxe", "Family Suite"]
-    assert RoomType.GARDEN_ROOM == "Garden Room"
-    assert f"room:{RoomType.SEA_VIEW_DELUXE}" == "room:Sea View Deluxe"
+    assert RoomType.values() == expected_room_types
+    assert RoomType.value_list() == list(expected_room_types)
+    assert RoomType.STANDARD_ROOM == "Standard Room"
+    assert RoomType.VILLA == "Villa"
+    assert f"room:{RoomType.DELUXE_ROOM}" == "room:Deluxe Room"
     assert json.dumps({"status": BookingStatus.CONFIRMED}) == '{"status": "confirmed"}'
     assert "breakfast" in Meal
     assert "brunch" not in Meal
@@ -109,6 +123,16 @@ def test_base_str_enum_helpers_and_string_interoperability():
 def test_config_and_domain_constants_stay_aligned_with_enums():
     assert ROOM_TYPES == RoomType.values()
     assert AMENITIES == Amenity.values()
+    assert set(ROOM_TYPE_DEFAULT_AMENITIES) == set(RoomType)
+    assert set(DEFAULT_AMENITIES_BY_ROOM_TYPE) == set(ROOM_TYPES)
+    for room_type in RoomType:
+        defaults = default_amenities_for(room_type)
+        assert len(defaults) == len(set(defaults))
+        assert all(item in AMENITIES for item in defaults)
+        assert not (Amenity.NON_SMOKING in defaults and Amenity.SMOKING_ALLOWED in defaults)
+    assert Amenity.PRIVATE_PLUNGE_POOL in default_amenities_for(RoomType.VILLA)
+    assert Amenity.PRIVATE_TERRACE in default_amenities_for(RoomType.STANDARD_ROOM)
+    assert Amenity.CONNECTING_ROOMS in default_amenities_for(RoomType.FAMILY_SUITE)
     assert admin_constants.AVAILABILITY_STATUSES == AvailabilityStatus.values()
     assert dining_constants.MEALS == Meal.values()
     assert tuple(dining_constants.COURSES) == Course.values()

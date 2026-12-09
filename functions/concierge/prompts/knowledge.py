@@ -21,9 +21,15 @@ HOTEL = {
             "and check_availability for free dates."
         ),
         "room_types": [
-            {"name": RoomType.GARDEN_ROOM, "details": "Queen bed and a private terrace among the palms. Sleeps 2."},
-            {"name": RoomType.SEA_VIEW_DELUXE, "details": "King bed and a balcony over the bay. Sleeps 2."},
-            {"name": RoomType.FAMILY_SUITE, "details": "Two connected rooms for the whole family. Sleeps 4."},
+            {"name": RoomType.STANDARD_ROOM, "details": "Queen bed and a shaded garden-side terrace among the palms. Sleeps 2."},
+            {"name": RoomType.DELUXE_ROOM, "details": "King bed and a breezy coastal balcony overlooking the bay. Sleeps 2."},
+            {"name": RoomType.DELUXE_SUITE, "details": "King bed, separate lounge area, and a wide sea-view balcony. Sleeps 2."},
+            {"name": RoomType.PREMIUM_ROOM, "details": "Spacious upper-floor king room with bathtub and panoramic bay views. Sleeps 2."},
+            {"name": RoomType.PREMIUM_SUITE, "details": "Generous coastal suite with living salon, bathtub, and sunset terrace. Sleeps 3."},
+            {"name": RoomType.LUXURY_ROOM, "details": "Refined oceanfront king room with bespoke timber interiors and deep veranda. Sleeps 2."},
+            {"name": RoomType.LUXURY_SUITE, "details": "Expansive beachfront suite with lounge, soaking tub, and private deck. Sleeps 4."},
+            {"name": RoomType.FAMILY_SUITE, "details": "Two connected rooms with a lounge for the whole family. Sleeps 4."},
+            {"name": RoomType.VILLA, "details": "Private standalone tropical villa among the palms with courtyard and lounge. Sleeps 4."},
         ],
     },
     HotelTopic.DINING_AND_ACTIVITIES: {
@@ -32,7 +38,7 @@ HOTEL = {
             "comes with every room. Lunch and dinner are served by the sea. The à la carte menu is available as a "
             "PDF: use send_menu."
         ),
-        "spa": "Massages and treatments in a quiet garden room.",
+        "spa": "Massages and herbal treatments in a tranquil coastal spa pavilion.",
         "pool": "A pool among the palms with loungers and shade, a few steps from the sand.",
         "boat_rides": "Morning and sunset rides along the coast, leaving from the bay in front of the hotel.",
         "whale_watching": "Early trips out to sea in season, with a chance to see whales and dolphins.",
