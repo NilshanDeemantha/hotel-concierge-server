@@ -1,0 +1,41 @@
+"""Constants, model settings, limits, regexes, and enum-derived tuples for the concierge domain."""
+
+import re
+
+from core.config import MEMORY_RETENTION
+from core.enums import BookingStatus, HotelTopic, PromptSection
+
+# Gemini model configuration and fallback responses.
+MODEL = "gemini-3.1-flash-lite"
+MAX_OUTPUT_TOKENS = 400
+FALLBACK = "Sorry, I couldn't answer just now. Please try again in a moment."
+BOOKED_FALLBACK = "Your room is reserved. The details and the payment link follow."
+TOOL_FAILURE_MESSAGE = "Something went wrong on our side. Please try again in a moment."
+
+# Request limits and human-like Cloud Tasks dispatch delay window (seconds).
+# 1000 UTF-8 characters can occupy up to 4 bytes each, plus JSON envelope overhead.
+SEND_MESSAGE_MAX_BODY_BYTES = 4400
+MIN_DELAY_SECONDS = 2
+MAX_DELAY_SECONDS = 6
+
+# Escalation settings and hand-back reset fields.
+MAX_REASON_CHARS = 200
+DEFAULT_ESCALATION_REASON = "Xenia could not answer"
+HANDED_BACK = {"needsAdmin": False, "escalationReason": None, "escalatedAt": None}
+
+# Guest memory retention, caps, and privacy/authority filters.
+MAX_NOTES = 10
+MAX_NOTE_CHARS = 120
+KEEP = MEMORY_RETENTION
+SECRET_RE = re.compile(r"password|passcode|\bpin\b|cvv|cvc|card number|passport", re.I)
+# Bookings, payments, and discounts belong to authoritative collections, never free-text notes.
+NOT_A_NOTE_RE = re.compile(
+    r"\b(book(ed|ing|ings)?|reserv\w*|paid|pay(ment)?|refund\w*|discount\w*|price\w*|free of charge|complimentary|upgrade\w*|room \d+)\b",
+    re.I,
+)
+
+# Enum-derived arrays and tool response projections.
+HOTEL_TOPICS = HotelTopic.values()
+PROMPT_SECTIONS = PromptSection.values()
+LIVE_BOOKING_STATUSES = (BookingStatus.CONFIRMED, BookingStatus.PAYMENT_PENDING)
+DISH_PUBLIC_FIELDS = ("name", "course", "priceLKR", "labels", "description")

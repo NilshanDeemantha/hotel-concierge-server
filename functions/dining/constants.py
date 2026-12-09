@@ -1,0 +1,41 @@
+"""Constants, limits, menu metadata, and enum-derived lookup tables for the dining domain."""
+
+from core.config import MENU_FILE_URL_PREFIX
+from core.enums import Course, DiningService, Meal
+
+URL_PREFIX = MENU_FILE_URL_PREFIX
+MENU_PDF = {
+    "url": URL_PREFIX + "thambili-bay-a-la-carte-menu.pdf?alt=media&token=dcb27fe5-3256-40e3-994c-7332d97b83ba",
+    "name": "Thambili Bay - A la carte menu.pdf",
+}
+
+MEALS = Meal.values()
+MEAL_HOURS = {
+    Meal.BREAKFAST: {"served": "7:00 am to 10:30 am", "prep": "20 to 30 minutes"},
+    Meal.LUNCH: {"served": "12:00 pm to 3:30 pm", "prep": "30 to 40 minutes"},
+    Meal.DINNER: {"served": "6:30 pm to 10:00 pm", "prep": "35 to 45 minutes"},
+}
+
+COURSES = {
+    Course.STARTER: "starter",
+    Course.MAIN: "main course",
+    Course.SIDE: "side",
+    Course.DESSERT: "dessert",
+    Course.DRINK: "drink",
+}
+
+SERVICES = {
+    DiningService.ROOM: "brought to your room",
+    DiningService.RESTAURANT: "served at the restaurant",
+}
+
+MAX_ITEMS = 40
+MAX_NOTE_CHARS = 120
+FUZZY_MIN_RATIO = 0.8
+FUZZY_MIN_GAP = 0.05
+
+MAX_OPEN_PER_GUEST = 3
+NO_ACTIVE_STAY_ERROR = (
+    "Dining requests are for guests during their stay, and I could not find a confirmed booking on your "
+    "account that covers right now."
+)

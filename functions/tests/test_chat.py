@@ -6,7 +6,9 @@ from firebase_admin.exceptions import FirebaseError
 from werkzeug.test import EnvironBuilder
 
 import main
-from messages import chat
+from concierge.runtime import chat
+from core.config import MAX_MESSAGE_CHARS
+from core.errors import ChatError
 
 app = flask.Flask(__name__)
 ORIGIN = "http://localhost:3000"
@@ -21,16 +23,16 @@ def post(body, token="Bearer good", method="POST", headers=None) -> flask.Respon
 
 def test_validate_text_trims_and_checks():
     assert chat.validate_text({"text": "  hi  "}) == "hi"
-    for bad in [None, [], {}, {"text": 5}, {"text": "   "}, {"text": "x" * (chat.MAX_MESSAGE_CHARS + 1)}]:
-        with pytest.raises(chat.ChatError) as error:
+    for bad in [None, [], {}, {"text": 5}, {"text": "   "}, {"text": "x" * (MAX_MESSAGE_CHARS + 1)}]:
+        with pytest.raises(ChatError) as error:
             chat.validate_text(bad)
         assert error.value.status == 400
-    assert chat.validate_text({"text": "x" * chat.MAX_MESSAGE_CHARS})
+    assert chat.validate_text({"text": "x" * MAX_MESSAGE_CHARS})
 
 
-@patch("messages.send_message.enqueue_answer")
-@patch("messages.send_message.chat.add_user_message")
-@patch("messages.send_message.auth.verify_id_token")
+@patch("concierge.handlers.send_message.enqueue_answer")
+@patch("concierge.handlers.send_message.chat.add_user_message")
+@patch("core.http.auth.verify_id_token")
 def test_send_message_saves_for_the_verified_user(verify, add, enqueue):
     verify.return_value = {"uid": "uid-1"}
     add.return_value = {"messageId": "m1", "conversationId": "c1"}
@@ -42,8 +44,8 @@ def test_send_message_saves_for_the_verified_user(verify, add, enqueue):
     enqueue.assert_called_once_with("m1")
 
 
-@patch("messages.send_message.chat.add_user_message")
-@patch("messages.send_message.auth.verify_id_token")
+@patch("concierge.handlers.send_message.chat.add_user_message")
+@patch("core.http.auth.verify_id_token")
 def test_send_message_requires_a_valid_token(verify, add):
     assert post({"text": "hi"}, token=None).status_code == 401
     assert post({"text": "hi"}, token="Basic abc").status_code == 401
@@ -54,8 +56,8 @@ def test_send_message_requires_a_valid_token(verify, add):
     add.assert_not_called()
 
 
-@patch("messages.send_message.chat.add_user_message")
-@patch("messages.send_message.auth.verify_id_token")
+@patch("concierge.handlers.send_message.chat.add_user_message")
+@patch("core.http.auth.verify_id_token")
 def test_send_message_rejects_bad_input_and_methods(verify, add):
     verify.return_value = {"uid": "uid-1"}
     assert post({"text": ""}).status_code == 400
@@ -64,8 +66,8 @@ def test_send_message_rejects_bad_input_and_methods(verify, add):
     add.assert_not_called()
 
 
-@patch("messages.send_message.chat.add_user_message")
-@patch("messages.send_message.auth.verify_id_token")
+@patch("concierge.handlers.send_message.chat.add_user_message")
+@patch("core.http.auth.verify_id_token")
 def test_send_message_hides_internal_errors(verify, add):
     verify.return_value = {"uid": "uid-1"}
     add.side_effect = RuntimeError("firestore down")
@@ -76,19 +78,21 @@ def test_send_message_hides_internal_errors(verify, add):
 
 def test_preflight_allows_the_authorization_header():
     response = post(
-        None, token=None, method="OPTIONS",
+        None,
+        token=None,
+        method="OPTIONS",
         headers={"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type"},
     )
     assert response.headers["Access-Control-Allow-Origin"] == ORIGIN
     assert "authorization" in response.headers["Access-Control-Allow-Headers"].lower()
 
 
-@patch("messages.chat.firestore")
+@patch("concierge.runtime.chat.firestore")
 def test_add_user_message_creates_conversation_when_missing(firestore):
     db = firestore.client()
     conversations, messages = MagicMock(), MagicMock()
     db.collection.side_effect = {"conversations": conversations, "messages": messages}.get
-    conversations.where().limit().get.return_value = []  # no conversation yet
+    conversations.where().limit().get.return_value = []
     conversation = conversations.document()
     conversation.id = "c1"
     messages.document().id = "m1"
@@ -102,7 +106,7 @@ def test_add_user_message_creates_conversation_when_missing(firestore):
     batch.commit.assert_called_once()
 
 
-@patch("messages.chat.firestore")
+@patch("concierge.runtime.chat.firestore")
 def test_save_reply_stores_images_only_when_there_are_some(firestore):
     message = {"conversationId": "c1", "uid": "u1"}
     chat.save_reply(message, "m1", "Here you go", images=["https://x/1.jpg"])

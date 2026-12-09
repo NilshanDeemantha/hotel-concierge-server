@@ -1,13 +1,10 @@
-"""The admin write functions. Each hands the request to the guard with its handler.
-
-Admins read conversations, messages, users, rooms and availability straight from Firestore (see firestore.rules).
-"""
+"""Firebase HTTPS entry points for admin dashboard write endpoints."""
 
 from firebase_functions import https_fn
 
 from admin import availability, hand_back, rooms, staff_message
 from admin.guard import run
-from common import POST_ONLY_CORS
+from core.config import POST_ONLY_CORS
 
 
 @https_fn.on_request(cors=POST_ONLY_CORS)

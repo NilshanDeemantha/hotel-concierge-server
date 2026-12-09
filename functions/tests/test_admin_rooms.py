@@ -2,8 +2,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from admin import rooms
-from admin.guard import AdminError
+from admin import room_validation, rooms
+from core.config import ROOM_PHOTO_URL_PREFIX
+from core.errors import AdminError
 
 
 def doc(id, **data):
@@ -22,7 +23,7 @@ def coll():
 
 
 def photos(room_id="r1", n=5):
-    return [f"{rooms.PHOTO_PREFIX}{room_id}%2F{i}.jpg?alt=media&token=t" for i in range(n)]
+    return [f"{ROOM_PHOTO_URL_PREFIX}{room_id}%2F{i}.jpg?alt=media&token=t" for i in range(n)]
 
 
 ROOM = {"id": "r1", "number": "101", "name": "Palm Room", "type": "Garden Room", "price": 15000, "photos": photos()}
@@ -30,26 +31,32 @@ SAVED = {**ROOM, "amenities": [], "notice": "", "active": True}
 
 
 def test_validate_room():
-    assert rooms.validate_room(ROOM) == SAVED
-    full = rooms.validate_room({**ROOM, "number": "A-1", "amenities": ["Ceiling fan", "Wardrobe"],
-                                "notice": " No smoking ", "active": False})
+    assert room_validation.validate_room(ROOM) == SAVED
+    full = room_validation.validate_room({
+        **ROOM,
+        "number": "A-1",
+        "amenities": ["Ceiling fan", "Wardrobe"],
+        "notice": " No smoking ",
+        "active": False,
+    })
     assert (full["amenities"], full["notice"], full["active"]) == (["Ceiling fan", "Wardrobe"], "No smoking", False)
-    assert len(rooms.validate_room({**ROOM, "photos": photos(n=10)})["photos"]) == 10
+    assert len(room_validation.validate_room({**ROOM, "photos": photos(n=10)})["photos"]) == 10
     bad_cases = [
         {"id": None}, {"id": ""}, {"id": "a/b"}, {"id": "x" * 41},
         {"number": ""}, {"number": "x" * 11}, {"number": "1 2"}, {"number": 5},
         {"type": "Nope"}, {"active": "yes"}, {"name": " "}, {"name": "x" * 61}, {"name": 5},
         {"amenities": ["Jacuzzi"]}, {"amenities": ["Wardrobe", "Wardrobe"]}, {"amenities": "Wardrobe"},
         {"amenities": ["Non-smoking", "Smoking allowed"]},
-        {"price": 0}, {"price": -5}, {"price": 99.5}, {"price": "100"}, {"price": True}, {"price": rooms.MAX_PRICE + 1},
+        {"price": 0}, {"price": -5}, {"price": 99.5}, {"price": "100"}, {"price": True},
+        {"price": room_validation.MAX_PRICE_LKR + 1},
         {"photos": photos(n=4)}, {"photos": photos(n=11)}, {"photos": photos() * 2}, {"photos": None},
         {"photos": [*photos(n=4), "https://evil.example/x.jpg"]}, {"photos": [*photos(n=4), 5]},
-        {"photos": photos("other")},  # another room's folder
+        {"photos": photos("other")},
         {"notice": 5}, {"notice": "x" * 301},
     ]
     for bad in bad_cases:
         with pytest.raises(AdminError) as e:
-            rooms.validate_room({**ROOM, **bad})
+            room_validation.validate_room({**ROOM, **bad})
         assert e.value.status == 400, bad
 
 
@@ -74,14 +81,13 @@ def test_save_room_duplicate_number_conflicts(coll):
     with pytest.raises(AdminError) as e:
         rooms.save_room(ROOM)
     assert (e.value.status, e.value.message) == (409, "Room number already in use.")
-    coll.where.return_value.stream.return_value = [doc("r1")]  # the room itself is not a duplicate
+    coll.where.return_value.stream.return_value = [doc("r1")]
     coll.document.return_value.get.return_value = doc("r1")
     assert rooms.save_room(ROOM)["room"]["id"] == "r1"
 
 
 def test_bed_types_and_the_paid_extra_bed_are_facilities():
     beds = ["King bed", "Queen bed", "2 single beds", "1 single bed", "Extra bed on request (paid)"]
-    assert rooms.validate_room({**ROOM, "amenities": beds})["amenities"] == beds
-    # The old, unlabelled name is gone: rooms that still carry it are renamed by scripts/migrate_extra_bed.py.
+    assert room_validation.validate_room({**ROOM, "amenities": beds})["amenities"] == beds
     with pytest.raises(AdminError):
-        rooms.validate_room({**ROOM, "amenities": ["Extra bed on request"]})
+        room_validation.validate_room({**ROOM, "amenities": ["Extra bed on request"]})

@@ -1,41 +1,37 @@
-"""Admin reply: saves a staff message in a guest's conversation (role "staff"), which the guest's chat shows live."""
+"""Admin reply handler: saves a staff message into a guest's conversation and clears escalation."""
 
 from firebase_admin import firestore
 
-from admin.guard import AdminError
-from messages import chat, escalation
+from concierge.context import escalation
+from concierge.runtime import chat
+from core.enums import Collection, MessageRole
+from core.errors import AdminError, ChatError
+from repositories import messages_repo
 
 
 def send_staff_message(body: dict) -> dict:
+    """Persists a `staff` message into `conversationId` and hands the conversation back to Xenia."""
     conversation_id = body.get("conversationId")
     if not isinstance(conversation_id, str) or not conversation_id:
         raise AdminError(400, "Invalid conversation id.")
+
     try:
         text = chat.validate_text(body)
-    except chat.ChatError as e:
-        raise AdminError(e.status, e.message)
+    except ChatError as err:
+        raise AdminError(err.status, err.message)
 
     db = firestore.client()
-    conversation = db.collection("conversations").document(conversation_id)
-    snap = conversation.get()
+    conversation_ref = db.collection(Collection.CONVERSATIONS).document(conversation_id)
+    snap = conversation_ref.get()
     if not snap.exists:
         raise AdminError(404, "Conversation not found.")
-    message = db.collection("messages").document()
-    batch = db.batch()
-    batch.set(
-        message,
-        {
-            "conversationId": conversation_id,
-            "uid": snap.to_dict()["uid"],
-            "role": "staff",
-            "content": text,
-            "createdAt": firestore.SERVER_TIMESTAMP,
-            "expireAt": chat._expire_at(),
-        },
+
+    message_id = messages_repo.append_message(
+        db,
+        conversation_ref,
+        uid=snap.to_dict()["uid"],
+        role=MessageRole.STAFF,
+        content=text,
+        extra_conversation_fields=escalation.HANDED_BACK,
     )
-    batch.update(
-        conversation,
-        {"messageCount": firestore.Increment(1), "updatedAt": firestore.SERVER_TIMESTAMP, "expireAt": chat._expire_at(), **escalation.HANDED_BACK},
-    )
-    batch.commit()
-    return {"messageId": message.id}
+    return {"messageId": message_id}
