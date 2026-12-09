@@ -17,26 +17,30 @@ Topic = Literal[
 HOTEL = {
     HotelTopic.ROOMS: {
         "note": (
-            "Eighteen rooms, all with breakfast. Use list_rooms for the rooms, prices and features, "
-            "and check_availability for free dates."
+            "Nine room tiers from Standard Room to private Villa, each identified by its room number (such as Room 001, "
+            "Room 101). Every room includes breakfast (Bed & Breakfast, BB) with current discounts of 10% to 50% off the "
+            "original BB rate, and optional Half Board (HB: discounted BB + 1 extra meal per night) and Full Board "
+            "(FB: discounted BB + 2 extra meals per night) meal plans. Use list_rooms for live rooms, discounts, BB/HB/FB "
+            "rates and features, and check_availability for free dates and stay totals."
         ),
         "room_types": [
-            {"name": RoomType.STANDARD_ROOM, "details": "Queen bed and a shaded garden-side terrace among the palms. Sleeps 2."},
-            {"name": RoomType.DELUXE_ROOM, "details": "King bed and a breezy coastal balcony overlooking the bay. Sleeps 2."},
-            {"name": RoomType.DELUXE_SUITE, "details": "King bed, separate lounge area, and a wide sea-view balcony. Sleeps 2."},
-            {"name": RoomType.PREMIUM_ROOM, "details": "Spacious upper-floor king room with bathtub and panoramic bay views. Sleeps 2."},
-            {"name": RoomType.PREMIUM_SUITE, "details": "Generous coastal suite with living salon, bathtub, and sunset terrace. Sleeps 3."},
-            {"name": RoomType.LUXURY_ROOM, "details": "Refined oceanfront king room with bespoke timber interiors and deep veranda. Sleeps 2."},
-            {"name": RoomType.LUXURY_SUITE, "details": "Expansive beachfront suite with lounge, soaking tub, and private deck. Sleeps 4."},
-            {"name": RoomType.FAMILY_SUITE, "details": "Two connected rooms with a lounge for the whole family. Sleeps 4."},
-            {"name": RoomType.VILLA, "details": "Private standalone tropical villa among the palms with courtyard and lounge. Sleeps 4."},
+            {"name": RoomType.STANDARD_ROOM, "details": "Queen bed and a shaded garden-side terrace among the palms. Sleeps up to 2 guests."},
+            {"name": RoomType.DELUXE_ROOM, "details": "King bed and a breezy coastal balcony overlooking the bay. Sleeps up to 2 guests."},
+            {"name": RoomType.DELUXE_SUITE, "details": "King bed, separate lounge area, and a wide sea-view balcony. Sleeps up to 3 guests."},
+            {"name": RoomType.PREMIUM_ROOM, "details": "Spacious upper-floor king room with bathtub and panoramic bay views. Sleeps up to 2 guests."},
+            {"name": RoomType.PREMIUM_SUITE, "details": "Generous coastal suite with living salon, bathtub, and sunset terrace. Sleeps up to 3 guests."},
+            {"name": RoomType.LUXURY_ROOM, "details": "Refined oceanfront king room with bespoke timber interiors and deep veranda. Sleeps up to 2 guests."},
+            {"name": RoomType.LUXURY_SUITE, "details": "Expansive beachfront suite with lounge, soaking tub, private plunge pool, and deck. Sleeps up to 4 guests."},
+            {"name": RoomType.FAMILY_SUITE, "details": "Two connected rooms with a lounge for the whole family. Sleeps up to 4 guests."},
+            {"name": RoomType.VILLA, "details": "Private standalone tropical villa among the palms with plunge pool, courtyard and lounge. Sleeps up to 6 guests."},
         ],
     },
     HotelTopic.DINING_AND_ACTIVITIES: {
         "dining": (
             "Dining is à la carte: guests order dishes from the menu. There is no buffet. Breakfast on the terrace "
-            "comes with every room. Lunch and dinner are served by the sea. The à la carte menu is available as a "
-            "PDF: use send_menu."
+            "comes with every room (Bed & Breakfast). Guests can also book Half Board (1 extra meal per night) or "
+            "Full Board (2 extra meals per night) when reserving a room. Lunch and dinner are served by the sea, and "
+            "the à la carte menu is available as a PDF: use send_menu."
         ),
         "spa": "Massages and herbal treatments in a tranquil coastal spa pavilion.",
         "pool": "A pool among the palms with loungers and shade, a few steps from the sand.",

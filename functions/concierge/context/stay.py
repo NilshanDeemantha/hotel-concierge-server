@@ -7,7 +7,7 @@ from firebase_admin import firestore
 from bookings.constants import MAX_UPCOMING_PER_GUEST
 from bookings.messages import party_text
 from concierge.constants import LIVE_BOOKING_STATUSES
-from core.enums import BookingStatus
+from core.enums import BookingStatus, meal_plan_label
 from repositories import bookings_repo
 from utils.datetime_utils import hotel_now
 from utils.formatting import format_lkr
@@ -23,8 +23,10 @@ def _format_booking_line(booking: dict, at: datetime) -> str:
 
     room_label = booking.get("roomName") or booking.get("roomType")
     party = party_text(booking) or "party not recorded"
+    board = meal_plan_label(booking.get("mealPlan"))
+    board_segment = f", {board}" if board else ""
     return (
-        f"- {booking.get('reference')}: {room_label} (room {booking.get('roomNumber')}), "
+        f"- {booking.get('reference')}: {room_label} (room {booking.get('roomNumber')}{board_segment}), "
         f"{booking.get('checkIn')} to {booking.get('checkOut')}, {booking.get('nights')} nights, "
         f"{party}, {format_lkr(booking.get('totalLKR', 0))}, {state}. "
         f"Check-in from {booking.get('checkInTime')}, check-out by {booking.get('checkOutTime')}."

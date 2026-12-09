@@ -3,10 +3,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Who may read what, from a browser:
-    // - A signed-in guest may read only their own conversation and messages, so the chat updates live.
-    // - A signed-in admin (an account with the `admin` claim set to true) may also read every conversation,
-    //   every message, every guest profile in `users`, every room and all availability, for the staff dashboard.
-    // - Nobody else may read anything. Guests cannot read `users`, `rooms` or `availability`.
+    // - Anyone (including unauthenticated visitors) may read active rooms (`active == true`) for the public site;
+    //   inactive rooms remain hidden from non-admins.
+    // - A signed-in guest may also read only their own conversation and messages, so the chat updates live.
+    // - A signed-in admin (an account with the `admin` claim set to true) may read every conversation,
+    //   every message, every guest profile in `users`, every room (active and inactive), all availability,
+    //   bookings, payments, menu items, dining requests and guest memory, for the staff dashboard.
+    // - Nobody else may read anything. Guests cannot read `users`, inactive `rooms`, `availability`, `bookings`,
+    //   `payments`, `menuItems`, `diningRequests` or `guestMemory`.
     // Writing from a browser: only an admin may write a room or availability, and only a valid one (see validRoom, validAvailability). Nothing else
     // is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
     function isAdmin() {
@@ -15,14 +19,23 @@ service cloud.firestore {
 
     // Keep the lists and limits in step with src/constants/domain.ts of the web app.
     function validRoom(d) {
-      return d.keys().hasOnly(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active', 'createdAt', 'updatedAt'])
-        && d.keys().hasAll(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active'])
+      return d.keys().hasOnly(['number', 'name', 'type', 'amenities', 'price', 'discountPercent', 'discountedPrice', 'halfBoardMealPrice', 'fullBoardMealPrice', 'halfBoardPrice', 'fullBoardPrice', 'maxGuests', 'checkIn', 'checkOut', 'notice', 'photos', 'active', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['number', 'name', 'type', 'amenities', 'price', 'discountPercent', 'discountedPrice', 'halfBoardMealPrice', 'fullBoardMealPrice', 'halfBoardPrice', 'fullBoardPrice', 'maxGuests', 'checkIn', 'checkOut', 'notice', 'photos', 'active'])
         && d.number is string && d.number.matches('[A-Za-z0-9-]{1,10}')
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
         && d.type in ['Standard Room', 'Deluxe Room', 'Deluxe Suite', 'Premium Room', 'Premium Suite', 'Luxury Room', 'Luxury Suite', 'Family Suite', 'Villa']
         && d.amenities is list && d.amenities.hasOnly(['King bed', 'Queen bed', '2 single beds', '1 single bed', 'Air conditioning', 'Ceiling fan', 'Wardrobe', 'Wi-Fi', 'TV', 'Hot water', 'Mini fridge', 'Tea and coffee', 'Safe', 'Desk', 'Balcony', 'Sea view', 'Bathtub', 'Hair dryer', 'Iron', 'Garden view', 'Pool view', 'Private bathroom', 'Free toiletries', 'Towels', 'Slippers', 'Mosquito net', 'Seating area', 'Telephone', 'Satellite channels', 'Daily housekeeping', 'Room service', 'Laundry service (paid)', 'Free parking', 'Breakfast included', 'Extra bed on request (paid)', 'Pets allowed', 'Non-smoking', 'Smoking allowed', 'Private terrace', 'Private plunge pool', 'Private garden', 'Living area', 'Dining area', 'Kitchenette', 'Coffee machine', 'Minibar', 'Bathrobe', 'Rain shower', 'Outdoor shower', 'Connecting rooms', 'Soundproofing', 'Bluetooth speaker', 'Butler service', 'Beach access'])
         && !(('Non-smoking' in d.amenities) && ('Smoking allowed' in d.amenities))
         && d.price is int && d.price > 0 && d.price <= 10000000
+        && d.discountPercent is int && d.discountPercent >= 10 && d.discountPercent <= 50
+        && d.discountedPrice is int && d.discountedPrice > 0 && d.discountedPrice < d.price
+        && d.discountedPrice * 100 <= d.price * (100 - d.discountPercent) + 50
+        && d.price * (100 - d.discountPercent) + 50 < (d.discountedPrice + 1) * 100
+        && d.halfBoardMealPrice is int && d.halfBoardMealPrice >= 0 && d.halfBoardMealPrice <= 10000000
+        && d.fullBoardMealPrice is int && d.fullBoardMealPrice >= d.halfBoardMealPrice && d.fullBoardMealPrice <= 10000000
+        && d.halfBoardPrice is int && d.halfBoardPrice == d.discountedPrice + d.halfBoardMealPrice
+        && d.fullBoardPrice is int && d.fullBoardPrice == d.discountedPrice + d.fullBoardMealPrice
+        && d.maxGuests is int && d.maxGuests >= 1 && d.maxGuests <= 12
         && d.checkIn is string && d.checkIn.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
         && d.checkOut is string && d.checkOut.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
         && int(d.checkIn[0:2]) * 60 + int(d.checkIn[3:5]) - int(d.checkOut[0:2]) * 60 - int(d.checkOut[3:5]) >= 120
@@ -55,7 +68,7 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
     match /rooms/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() && validRoom(request.resource.data);
     }
     // Bookings are written by Xenia (the server); admins may read them.
