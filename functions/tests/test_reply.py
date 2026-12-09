@@ -204,3 +204,9 @@ def test_the_prompt_asks_who_is_staying_and_who_an_order_is_for():
 def test_the_prompt_needs_a_read_back_and_asks_about_children_before_booking():
     p = prompts.SYSTEM_PROMPT
     assert "ask if any children are joining, and never assume none" in p and "a booking request is not a confirmation" in p
+
+
+def test_the_prompt_covers_discounts_and_meal_plans():
+    p = prompts.SYSTEM_PROMPT
+    assert "Half Board" in p and "Full Board" in p and "Bed & Breakfast" in p
+    assert "halfBoardTotalLKR" in p and "fullBoardTotalLKR" in p and "meal_plan" in p

@@ -9,7 +9,9 @@ def build_room_tools(ctx: ToolContext) -> list:
 
     def list_rooms() -> dict:
         """Lists the rooms of the hotel that can be booked: for each room type, every room with its number, name,
-        price per night in LKR, features and check-in and check-out times. Use it to describe rooms and prices."""
+        maximum guest capacity (`maxGuests`), discounted Bed & Breakfast price per night in LKR (plus original price,
+        discount %, Half Board BB + 1 meal price, and Full Board BB + 2 meals price when configured), features and
+        check-in and check-out times. Use it to describe rooms, capacities, discounts, meal-plan rates, and prices."""
         return guarded(lambda: catalog.list_rooms(ctx.db()))
 
     def show_room_photos(room: str) -> dict:
@@ -33,14 +35,18 @@ def build_room_tools(ctx: ToolContext) -> list:
 
         return guarded(run)
 
-    def check_availability(check_in: str, check_out: str, room_type: str = "") -> dict:
-        """Finds the rooms that are free for every night of a stay, with the total price in LKR.
+    def check_availability(check_in: str, check_out: str, room_type: str = "", guests: int = 0) -> dict:
+        """Finds the rooms that are free for every night of a stay, with maximum guest capacity (`maxGuests`),
+        nightly rates and full stay totals in LKR for Bed & Breakfast (`totalLKR`), Half Board (`halfBoardTotalLKR`),
+        and Full Board (`fullBoardTotalLKR`), plus original prices and discount percentages when discounted.
 
         Args:
             check_in: arrival date, YYYY-MM-DD.
             check_out: departure date, YYYY-MM-DD, after check_in. The night of the departure date is not used.
             room_type: optional room type name such as "Standard Room" or "Villa"; leave empty for all types.
+            guests: optional total number of guests (adults + children); when given, only rooms with enough capacity
+                (`maxGuests >= guests`) are returned.
         """
-        return guarded(lambda: catalog.find_rooms(ctx.db(), check_in, check_out, room_type))
+        return guarded(lambda: catalog.find_rooms(ctx.db(), check_in, check_out, room_type, guests))
 
     return [list_rooms, show_room_photos, check_availability]

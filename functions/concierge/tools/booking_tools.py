@@ -3,7 +3,7 @@
 from bookings import service as booking_service, validation as booking_validation
 from concierge.runtime import chat
 from concierge.tools.guarded import ToolContext, guarded
-from core.enums import BookingStatus, Collection, MessageRole
+from core.enums import BookingStatus, Collection, MealPlan, MessageRole, meal_plan_label
 from payments import config as pay_config, refunds
 from repositories import rooms_repo
 
@@ -18,25 +18,29 @@ def build_booking_tools(ctx: ToolContext) -> list:
         adults: int,
         children: int,
         guest_has_confirmed: bool,
+        meal_plan: str = MealPlan.BB.value,
     ) -> dict:
-        """Books one room for the guest. Call it as soon as the guest has said yes to the exact room, dates and total
-        price: the room may be taken by then, and this call checks that. If it fails, tell the guest exactly what it
-        returned and offer other rooms. Never say a room is unavailable or a booking failed without calling this.
+        """Books one room for the guest. Call it as soon as the guest has said yes to the exact room, meal plan,
+        dates and total price: the room may be taken by then, and this call checks that. If it fails, tell the guest
+        exactly what it returned and offer other rooms. Never say a room is unavailable or a booking failed without
+        calling this.
 
         Args:
-            room: the room number from check_availability (for example "202").
+            room: the room number from check_availability (for example "101").
             check_in: arrival date, YYYY-MM-DD.
             check_out: departure date, YYYY-MM-DD.
             adults: how many adults will stay, as the guest said. Ask if they have not said.
             children: how many children will stay, 0 if none. Ask if they have not said.
             guest_has_confirmed: true only if the guest has clearly confirmed this exact booking in the chat.
+            meal_plan: board basis for the stay: "BB" (Bed & Breakfast, default), "HB" (Half Board, +1 extra meal),
+                or "FB" (Full Board, +2 extra meals).
         """
         print(
             f"xenia create_booking: room={room!r} {check_in}..{check_out} "
-            f"{adults!r}+{children!r} confirmed={guest_has_confirmed!r}"
+            f"{adults!r}+{children!r} plan={meal_plan!r} confirmed={guest_has_confirmed!r}"
         )
         if guest_has_confirmed is not True:
-            return {"error": "Ask the guest to confirm the room, dates and total price first."}
+            return {"error": "Ask the guest to confirm the room, meal plan, dates and total price first."}
 
         def run() -> dict:
             db = ctx.db()
@@ -59,12 +63,14 @@ def build_booking_tools(ctx: ToolContext) -> list:
                 check_out=check_out,
                 adults=adults,
                 children=children,
+                meal_plan=meal_plan,
             )
             ctx.effects.add_unique_booking(made)
             return {
                 "reserved": True,
                 "reference": made["reference"],
                 "room": made["roomName"] or made["roomType"],
+                "mealPlan": meal_plan_label(made.get("mealPlan")) or "Bed & Breakfast",
                 "totalLKR": made["totalLKR"],
                 "payBy": pay_config.format_time(made["paymentDeadline"]),
                 "note": (

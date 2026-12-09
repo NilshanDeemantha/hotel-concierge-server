@@ -7,10 +7,10 @@ from firebase_admin import firestore
 from bookings.constants import MAX_AVAILABILITY_NOTE_CHARS, MAX_UPCOMING_PER_GUEST
 from bookings.validation import parse_stay, today, validate_party
 from core.config import DEFAULT_CHECK_IN_TIME, DEFAULT_CHECK_OUT_TIME
-from core.enums import AvailabilityStatus, BookingStatus, Collection
+from core.enums import AvailabilityStatus, BookingStatus, Collection, MealPlan
 from core.errors import BookingError
 from payments import config as pay_config
-from repositories import availability_repo, bookings_repo, users_repo
+from repositories import availability_repo, bookings_repo, rooms_repo, users_repo
 from utils.datetime_utils import utc_now
 from utils.text_utils import stable_sha1_id
 
@@ -32,13 +32,21 @@ def _commit_booking_tx(transaction, db, booking_ref, room_id: str, nights: list[
 
     refs, existing_days = availability_repo.read_months_tx(transaction, db, room_id, nights)
     room = room_snap.to_dict()
+    max_guests = rooms_repo.room_max_guests(room)
+    if base["adults"] + base["children"] > max_guests:
+        raise BookingError(
+            f"Room {room.get('number', '')} ({room.get('type', '')}) accommodates up to {max_guests} guests. "
+            "Please choose a larger suite or villa, or adjust the party size."
+        )
+    plan = MealPlan(base.get("mealPlan", MealPlan.BB.value))
+    nightly_price = rooms_repo.nightly_price_for_plan(room, plan)
     booking = {
         **base,
         "roomNumber": room.get("number", ""),
         "roomName": room.get("name", ""),
         "roomType": room.get("type", ""),
-        "pricePerNightLKR": room.get("price", 0),
-        "totalLKR": room.get("price", 0) * len(nights),
+        "pricePerNightLKR": nightly_price,
+        "totalLKR": nightly_price * len(nights),
         "checkInTime": room.get("checkIn", DEFAULT_CHECK_IN_TIME),
         "checkOutTime": room.get("checkOut", DEFAULT_CHECK_OUT_TIME),
     }
@@ -93,9 +101,11 @@ def book_room(
     check_out: str,
     adults: int,
     children: int = 0,
+    meal_plan: str = MealPlan.BB.value,
 ) -> dict:
     """Reserves a room across `check_in..check_out` inside a single Firestore transaction."""
     validate_party(adults, children)
+    plan = rooms_repo.parse_meal_plan(meal_plan)
     nights = parse_stay(check_in, check_out)
     bid = booking_id(message_id, room_id, check_in, check_out)
     _enforce_guest_booking_caps(db, uid, bid)
@@ -110,6 +120,7 @@ def book_room(
         "nights": len(nights),
         "adults": adults,
         "children": children,
+        "mealPlan": plan.value,
         "status": BookingStatus.PAYMENT_PENDING.value,
         "paymentDeadline": utc_now() + pay_config.PAYMENT_WINDOW,
         "bookingId": bid,

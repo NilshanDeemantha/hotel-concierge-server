@@ -13,6 +13,7 @@ from concierge.constants import CHECKIN_REMINDER_MAX_OUTPUT_TOKENS, MODEL
 from concierge.runtime import chat
 from concierge.runtime.reply import GEMINI_API_KEY
 from core.config import DEFAULT_CHECK_IN_TIME, DEFAULT_CHECK_OUT_TIME, MAX_MESSAGE_CHARS
+from core.enums import meal_plan_label
 from repositories import bookings_repo, messages_repo, rooms_repo
 from utils.datetime_utils import format_long_date, hotel_today
 from utils.formatting import pluralize
@@ -54,12 +55,14 @@ def fallback_reminder_text(booking: dict, room: dict | None = None) -> str:
 
     reference = (booking.get("reference") or "").strip()
     ref_part = f" (reference {reference})" if reference else ""
+    board = meal_plan_label(booking.get("mealPlan"))
+    board_part = f" on {board}" if board else ""
     notice = ((room or {}).get("notice") or "").strip()
     notice_part = f" Please note: {notice}." if notice else ""
 
     text = (
         f"{greeting} We are looking forward to welcoming you to Thambili Bay Hotel today{ref_part}. "
-        f"Your {_room_summary(booking)} will be ready for check-in from {check_in_time}{stay_tail}.{notice_part} "
+        f"Your {_room_summary(booking)}{board_part} will be ready for check-in from {check_in_time}{stay_tail}.{notice_part} "
         "Feel free to message me here anytime to share your expected arrival time or let us know if you need anything before you arrive."
     )
     return text[:MAX_MESSAGE_CHARS]
@@ -88,6 +91,8 @@ def build_reminder_prompt(booking: dict, room: dict | None = None) -> str:
     ]
     if party:
         lines.append(f"- Party: {party}")
+    if board := meal_plan_label(booking.get("mealPlan")):
+        lines.append(f"- Meal plan: {board}")
     if amenities:
         lines.append(f"- Listed room features: {', '.join(amenities)}")
     if notice:
