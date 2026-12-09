@@ -10,7 +10,7 @@ import seed_menu  # noqa: E402
 
 ITEMS = json.loads((SCRIPTS / "menu_items.json").read_text())
 LABELS = {"vegetarian", "vegan", "spicy", "seafood", "gluten-free", "dairy-free", "contains-nuts"}
-FIELDS = {"meal", "category", "course", "name", "description", "priceLKR", "labels", "sortOrder"}
+FIELDS = {"meal", "category", "course", "name", "description", "priceLKR", "prepMinutes", "labels", "sortOrder"}
 COURSES = {"starter", "main", "side", "dessert", "drink"}
 
 
@@ -21,6 +21,7 @@ def test_every_dish_has_exactly_the_menu_fields_and_sensible_values():
         assert d["meal"] in ("breakfast", "lunch", "dinner") and d["course"] in COURSES
         assert all(isinstance(d[k], str) and d[k].strip() for k in ("category", "name", "description"))
         assert isinstance(d["priceLKR"], int) and 0 < d["priceLKR"] < 100_000
+        assert isinstance(d["prepMinutes"], int) and 5 <= d["prepMinutes"] <= 60
         assert set(d["labels"]) <= LABELS and len(set(d["labels"])) == len(d["labels"])
         assert not ("vegan" in d["labels"] and "vegetarian" in d["labels"])  # vegan already means vegetarian
 

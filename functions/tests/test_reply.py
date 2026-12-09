@@ -27,7 +27,8 @@ def test_generate_reply_gives_the_model_the_fourteen_tools(client, key, history)
     assert [f.__name__ for f in config.tools] == [
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
         "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
-        "check_dining_order", "place_dining_request", "remember_guest_note", "escalate_to_staff",
+        "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
+        "remember_guest_note", "escalate_to_staff",
     ]
     assert "Today is" in config.system_instruction
 

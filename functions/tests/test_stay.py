@@ -93,3 +93,21 @@ def test_the_reply_prompt_carries_the_guests_bookings():
         reply.generate_reply({"conversationId": "c1", "uid": "u1", "content": "my room?"}, "m1", ReplyEffects())
     prompt = client().models.generate_content.call_args.kwargs["config"].system_instruction
     assert "BOOKINGS HERE\nNOTES HERE" in prompt
+
+
+def test_active_dining_requests_appear_in_stay_context(store):
+    store.put(
+        "diningRequests/m1-dining",
+        {
+            "uid": "u1",
+            "reference": "DR-ABC123",
+            "meal": "dinner",
+            "service": "room",
+            "status": "requested",
+            "items": [{"name": "Beef steak"}],
+            "requestedFor": datetime(2026, 12, 21, 20, 0, tzinfo=HOTEL_TIMEZONE),
+            "prepStartAt": datetime(2026, 12, 21, 19, 25, tzinfo=HOTEL_TIMEZONE),
+        },
+    )
+    t = text(store)
+    assert "DR-ABC123" in t and "Beef steak" in t and "7:25 pm" in t and "8:00 pm" in t
