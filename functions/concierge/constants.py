@@ -8,9 +8,14 @@ from core.enums import BookingStatus, HotelTopic, PromptSection
 # Gemini model configuration and fallback responses.
 MODEL = "gemini-3.1-flash-lite"
 MAX_OUTPUT_TOKENS = 400
+CHECKIN_REMINDER_MAX_OUTPUT_TOKENS = 260
 FALLBACK = "Sorry, I couldn't answer just now. Please try again in a moment."
 BOOKED_FALLBACK = "Your room is reserved. The details and the payment link follow."
 TOOL_FAILURE_MESSAGE = "Something went wrong on our side. Please try again in a moment."
+
+# Scheduled check-in day reminder (07:00 every morning in Sri Lanka hotel time).
+CHECKIN_REMINDER_SCHEDULE = "0 7 * * *"
+CHECKIN_REMINDER_TIMEZONE = "Asia/Colombo"
 
 # Request limits and human-like Cloud Tasks dispatch delay window (seconds).
 # 1000 UTF-8 characters can occupy up to 4 bytes each, plus JSON envelope overhead.

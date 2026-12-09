@@ -40,3 +40,14 @@ def find_active_stay(db, uid: str, at: datetime) -> dict | None:
         if is_stay_active(data, at):
             return {**data, "bookingId": booking_id}
     return None
+
+
+def list_confirmed_checkins_on(db, check_in_iso: str) -> list[dict]:
+    """Returns confirmed bookings whose `checkIn` date equals `check_in_iso` (single-field query, no composite index)."""
+    snaps = db.collection(Collection.BOOKINGS).where(filter=FieldFilter("checkIn", "==", check_in_iso)).stream()
+    found: list[dict] = []
+    for snap in snaps:
+        data = snap.to_dict() or {}
+        if data.get("status") == BookingStatus.CONFIRMED:
+            found.append({**data, "bookingId": data.get("bookingId") or snap.id})
+    return found

@@ -72,6 +72,10 @@ per guest (the oldest goes first), no duplicates, nothing that looks like a card
 expire after a year. The notes go back into the prompt labelled as the guest's own words, below the bookings, which win if
 they differ.
 
+## Check-in day reminders
+
+`send_checkin_day_reminders` runs daily at 7:00 AM Sri Lanka time (`0 7 * * *`, `Asia/Colombo`). It finds all `confirmed` bookings whose `checkIn` date is today, loads each room's live details (room name, type, number, amenities, check-in/out times, and any special notice), asks Gemini (`concierge/prompts/checkin_reminder.md`) to compose a warm plain-text arrival greeting, and sends it into the guest's Xenia chat with a deterministic document ID (`<bookingId>-checkin-reminder`) so a booking is never reminded twice. If Gemini is unavailable or omits key details, a warm deterministic fallback message with the exact room details is sent instead.
+
 ## Handing a conversation to staff
 
 When Xenia cannot give the guest what they ask for (a question the tools do not answer, a request she cannot do, a complaint,

@@ -53,12 +53,12 @@ def set_payment_status(booking_id: str, status: str) -> None:
         print(f"could not mark the payment messages of booking {booking_id} as {status}")
 
 
-def save_notice(conversation_id: str, uid: str, doc_id: str, text: str, **extra) -> None:
-    """Idempotently writes a deterministic assistant notice (payment link, receipt, menu, dining confirmation)."""
-    db = firestore.client()
-    conversation_ref = db.collection(Collection.CONVERSATIONS).document(conversation_id)
+def save_notice(conversation_id: str, uid: str, doc_id: str, text: str, *, db=None, **extra) -> None:
+    """Idempotently writes a deterministic assistant notice (payment link, receipt, menu, dining, reminders)."""
+    client = db if db is not None else firestore.client()
+    conversation_ref = client.collection(Collection.CONVERSATIONS).document(conversation_id)
     messages_repo.append_message(
-        db,
+        client,
         conversation_ref,
         uid=uid,
         role=MessageRole.ASSISTANT,

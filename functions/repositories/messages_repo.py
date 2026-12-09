@@ -97,6 +97,11 @@ def fetch_recent_messages(db, conversation_id: str, limit: int = CHAT_HISTORY_LI
     ]
 
 
+def message_exists(db, doc_id: str) -> bool:
+    """Returns True if a deterministic message document with `doc_id` already exists."""
+    return bool(db.collection(Collection.MESSAGES).document(doc_id).get().exists)
+
+
 def update_payment_message_status(db, booking_id: str, status: str) -> None:
     """Marks every payment-link message tied to `booking_id` as `paid` or `closed`."""
     try:
