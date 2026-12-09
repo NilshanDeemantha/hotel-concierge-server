@@ -95,6 +95,35 @@ class Tx:
             self.store.put(path, data)
 
 
+class Batch:
+    def __init__(self, store):
+        self.store, self.ops = store, []
+
+    def create(self, ref, data):
+        self.ops.append(("create", ref, data))
+
+    def set(self, ref, data, merge=False):
+        self.ops.append(("set", ref, data, merge))
+
+    def update(self, ref, data):
+        self.ops.append(("update", ref, data))
+
+    def commit(self):
+        for op in self.ops:
+            kind = op[0]
+            if kind == "create":
+                op[1].create(op[2])
+            elif kind == "set":
+                op[1].set(op[2], merge=op[3])
+            elif kind == "update":
+                ref, data = op[1], dict(op[2])
+                current = dict(self.store.docs.get(ref.path) or {})
+                for key, value in data.items():
+                    if isinstance(value, firestore.Increment):
+                        data[key] = (current.get(key) or 0) + value.value
+                ref.update(data)
+
+
 class Db:
     def __init__(self, store):
         self.store = store
@@ -104,6 +133,9 @@ class Db:
 
     def transaction(self):
         return Tx(self.store)
+
+    def batch(self):
+        return Batch(self.store)
 
 
 def retrying(fn):

@@ -23,6 +23,14 @@ def room_view(room_id: str, data: dict) -> dict:
     }
 
 
+def get_room(db, room_id: str) -> dict | None:
+    """Fetches a room document by ID, returning its dict or None if missing."""
+    if not room_id:
+        return None
+    snap = db.collection(Collection.ROOMS).document(room_id).get()
+    return (snap.to_dict() or {}) if snap.exists else None
+
+
 def list_active_rooms(db) -> list[tuple[str, dict]]:
     """Returns active rooms sorted by room number."""
     rooms = [(snap.id, snap.to_dict() or {}) for snap in db.collection(Collection.ROOMS).limit(MAX_ROOMS_QUERY).stream()]
