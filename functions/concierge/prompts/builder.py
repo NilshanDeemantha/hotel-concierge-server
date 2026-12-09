@@ -1,6 +1,6 @@
 """Loads Markdown prompt sections and assembles per-reply system instructions and Gemini history."""
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from string import Template
 
@@ -12,6 +12,7 @@ from concierge.prompts import knowledge
 from concierge.runtime import chat
 from core.enums import HotelTopic, MessageRole
 from payments import policy
+from utils.datetime_utils import format_hotel_clock, hotel_now
 
 SECTIONS_DIR = Path(__file__).resolve().parent / "sections"
 
@@ -67,7 +68,12 @@ def build_model_history(rows: list[dict]) -> list[types.Content]:
     ]
 
 
-def build_system_instruction(uid: str, current_day: date) -> str:
-    """Combines the base system prompt, today's Sri Lanka date, stay context, and guest memory."""
+def build_system_instruction(uid: str, current_day: date, current_time: datetime | None = None) -> str:
+    """Combines the base system prompt, current Sri Lanka date & clock time, stay context, and guest memory."""
+    now_clock = format_hotel_clock(current_time or hotel_now())
     context_sections = "\n".join(filter(None, [stay.context(uid), memory.context(uid)]))
-    return f"{SYSTEM_PROMPT}\nToday is {current_day:%A} {current_day:%Y-%m-%d} (Sri Lanka time).\n{context_sections}"
+    return (
+        f"{SYSTEM_PROMPT}\n"
+        f"Today is {current_day:%A} {current_day:%Y-%m-%d}, current time {now_clock} (Sri Lanka time).\n"
+        f"{context_sections}"
+    )

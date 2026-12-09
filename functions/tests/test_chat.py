@@ -58,6 +58,17 @@ def test_send_message_requires_a_valid_token(verify, add):
 
 @patch("concierge.handlers.send_message.chat.add_user_message")
 @patch("core.http.auth.verify_id_token")
+def test_send_message_rejects_internal_staff_roles(verify, add):
+    for claims in [{"uid": "uid-1", "admin": True}, {"uid": "uid-1", "restaurant": True}]:
+        verify.return_value = claims
+        response = post({"text": "hi"})
+        assert response.status_code == 403
+        assert "internal staff" in response.get_json()["error"].lower()
+    add.assert_not_called()
+
+
+@patch("concierge.handlers.send_message.chat.add_user_message")
+@patch("core.http.auth.verify_id_token")
 def test_send_message_rejects_bad_input_and_methods(verify, add):
     verify.return_value = {"uid": "uid-1"}
     assert post({"text": ""}).status_code == 400

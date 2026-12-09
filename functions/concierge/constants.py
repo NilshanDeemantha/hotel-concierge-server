@@ -43,4 +43,4 @@ NOT_A_NOTE_RE = re.compile(
 HOTEL_TOPICS = HotelTopic.values()
 PROMPT_SECTIONS = PromptSection.values()
 LIVE_BOOKING_STATUSES = (BookingStatus.CONFIRMED, BookingStatus.PAYMENT_PENDING)
-DISH_PUBLIC_FIELDS = ("name", "course", "priceLKR", "labels", "description")
+DISH_PUBLIC_FIELDS = ("name", "course", "priceLKR", "prepMinutes", "labels", "description")

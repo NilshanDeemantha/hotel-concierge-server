@@ -5,16 +5,30 @@ service cloud.firestore {
     // Who may read what, from a browser:
     // - Anyone (including unauthenticated visitors) may read active rooms (`active == true`) for the public site;
     //   inactive rooms remain hidden from non-admins.
-    // - A signed-in guest may also read only their own conversation and messages, so the chat updates live.
+    // - A signed-in guest (without the `restaurant` claim) may also read only their own conversation and messages, so the chat updates live.
+    // - A signed-in restaurant staff member (an account with the `restaurant` claim set to true) may read
+    //   `menuItems` and `diningRequests` for the kitchen dashboard, and cannot access Xenia guest chat
+    //   (`conversations` or `messages`) or any other private collection.
     // - A signed-in admin (an account with the `admin` claim set to true) may read every conversation,
     //   every message, every guest profile in `users`, every room (active and inactive), all availability,
     //   bookings, payments, menu items, dining requests and guest memory, for the staff dashboard.
     // - Nobody else may read anything. Guests cannot read `users`, inactive `rooms`, `availability`, `bookings`,
     //   `payments`, `menuItems`, `diningRequests` or `guestMemory`.
-    // Writing from a browser: only an admin may write a room or availability, and only a valid one (see validRoom, validAvailability). Nothing else
-    // is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
+    // Writing from a browser:
+    // - Only an admin may create or update a room or availability, and only a valid one (see validRoom, validAvailability).
+    // - Kitchen staff (admins or restaurant staff) may update `diningRequests` solely to advance status
+    //   (`requested` -> `preparing` -> `served`) with server timestamps (see validDiningStatusUpdate).
+    // - Nothing else is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
     function isAdmin() {
       return request.auth != null && request.auth.token.get('admin', false) == true;
+    }
+
+    function isRestaurant() {
+      return request.auth != null && request.auth.token.get('restaurant', false) == true;
+    }
+
+    function isKitchenStaff() {
+      return isAdmin() || isRestaurant();
     }
 
     // Keep the lists and limits in step with src/constants/domain.ts of the web app.
@@ -56,12 +70,30 @@ service cloud.firestore {
         && d.days is map && d.days.size() <= 31;
     }
 
+    // Kitchen staff may only advance diningRequests forward (`requested` -> `preparing` -> `served`)
+    // with server timestamps; all other fields, backwards transitions, and client cancellations are denied.
+    function validDiningStatusUpdate(oldData, newData) {
+      return (
+          oldData.status == 'requested'
+          && newData.status == 'preparing'
+          && newData.diff(oldData).affectedKeys().hasOnly(['status', 'prepStartedAt', 'updatedAt'])
+          && newData.prepStartedAt == request.time
+          && newData.updatedAt == request.time
+        ) || (
+          oldData.status == 'preparing'
+          && newData.status == 'served'
+          && newData.diff(oldData).affectedKeys().hasOnly(['status', 'servedAt', 'updatedAt'])
+          && newData.servedAt == request.time
+          && newData.updatedAt == request.time
+        );
+    }
+
     match /conversations/{id} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /messages/{id} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /users/{id} {
@@ -79,13 +111,15 @@ service cloud.firestore {
     match /payments/{id} {
       allow read: if isAdmin();
     }
-    // The dishes of the à la carte menu, written by scripts/seed_menu.py (and later by staff through the server); admins may read.
+    // The dishes of the à la carte menu, written by scripts/seed_menu.py (and later by staff through the server); kitchen staff may read.
     match /menuItems/{id} {
-      allow read: if isAdmin();
+      allow read: if isKitchenStaff();
     }
-    // Dining requests (what a guest ordered, for which room, the total), written by the server; admins may read.
+    // Dining requests (what a guest ordered, for which room, the total), created by the server;
+    // kitchen staff may read and advance status (`requested` -> `preparing` -> `served`).
     match /diningRequests/{id} {
-      allow read: if isAdmin();
+      allow read: if isKitchenStaff();
+      allow update: if isKitchenStaff() && validDiningStatusUpdate(resource.data, request.resource.data);
     }
     // What a guest told Xenia (diet, arrival time...), written by the server; admins may read.
     match /guestMemory/{uid} {

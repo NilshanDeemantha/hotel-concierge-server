@@ -479,10 +479,18 @@ class DiningService(BaseStrEnum):
     RESTAURANT = "restaurant"
 
 
+class UserRole(BaseStrEnum):
+    """Staff custom-claim role names stored on Firebase Auth tokens."""
+
+    ADMIN = "admin"
+    RESTAURANT = "restaurant"
+
+
 class DiningRequestStatus(BaseStrEnum):
     """Lifecycle states of a `diningRequests` document."""
 
     REQUESTED = "requested"
+    PREPARING = "preparing"
     SERVED = "served"
     CANCELLED = "cancelled"
 
