@@ -26,6 +26,7 @@ from admin.endpoints import (  # noqa: E402
     admin_set_availability,
 )
 from concierge.handlers.answer_message import answer  # noqa: E402
+from concierge.handlers.checkin_reminder import send_checkin_day_reminders  # noqa: E402
 from concierge.handlers.send_message import send_message  # noqa: E402
 from health import health  # noqa: E402
 from payments.webhook import expire_unpaid_bookings, stripe_webhook  # noqa: E402
@@ -42,4 +43,5 @@ __all__ = [
     "admin_hand_back",
     "stripe_webhook",
     "expire_unpaid_bookings",
+    "send_checkin_day_reminders",
 ]
