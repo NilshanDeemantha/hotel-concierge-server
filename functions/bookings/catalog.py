@@ -1,0 +1,58 @@
+"""Room catalog listing, availability search, and unseen room photo selection."""
+
+from bookings.constants import MAX_PHOTOS_PER_REPLY, PHOTO_URL_PREFIXES
+from bookings.validation import parse_stay
+from core.enums import Collection
+from core.errors import BookingError
+from repositories import availability_repo, rooms_repo
+
+
+def list_rooms(db) -> dict:
+    """Lists every active bookable room grouped by room type."""
+    by_type: dict[str, list[dict]] = {}
+    for room_id, data in rooms_repo.list_active_rooms(db):
+        by_type.setdefault(data.get("type", "Other"), []).append(rooms_repo.room_view(room_id, data))
+    return {"roomTypes": by_type}
+
+
+def find_rooms(db, check_in: str, check_out: str, room_type: str = "") -> dict:
+    """Finds active rooms free across every night of the stay with total price in LKR."""
+    nights = parse_stay(check_in, check_out)
+    taken = availability_repo.fetch_taken_days(db, nights)
+    wanted_type = room_type.strip().lower()
+    free: list[dict] = []
+
+    for room_id, data in rooms_repo.list_active_rooms(db):
+        if wanted_type and data.get("type", "").lower() != wanted_type:
+            continue
+        is_taken = any(
+            availability_repo.day_key(night) in taken.get(availability_repo.doc_id(room_id, night), {})
+            for night in nights
+        )
+        if is_taken:
+            continue
+        free.append({**rooms_repo.room_view(room_id, data), "totalLKR": data.get("price", 0) * len(nights)})
+
+    return {"checkIn": check_in, "checkOut": check_out, "nights": len(nights), "freeRooms": free}
+
+
+def room_photos(db, ref: str, already_sent: frozenset[str] | set[str] = frozenset()) -> dict:
+    """Selects up to MAX_PHOTOS_PER_REPLY unseen photos for the referenced room."""
+    room_id = rooms_repo.resolve_active_room_id(db, ref)
+    room = db.collection(Collection.ROOMS).document(room_id).get().to_dict() or {}
+    urls = [url for url in room.get("photos", []) if isinstance(url, str) and url.startswith(PHOTO_URL_PREFIXES)]
+    if not urls:
+        raise BookingError("There are no photos of that room yet.")
+
+    unseen = [url for url in urls if url not in already_sent]
+    if not unseen:
+        raise BookingError("You have already been sent all the photos of that room.")
+
+    chosen = unseen[:MAX_PHOTOS_PER_REPLY]
+    return {
+        "room": room.get("name") or room.get("type", ""),
+        "number": room.get("number", ""),
+        "urls": chosen,
+        "total": len(urls),
+        "remaining": len(unseen) - len(chosen),
+    }

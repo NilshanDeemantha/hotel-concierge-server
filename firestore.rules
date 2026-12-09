@@ -13,14 +13,14 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.get('admin', false) == true;
     }
 
-    // Keep the lists and limits in step with src/content/admin.ts of the web app.
+    // Keep the lists and limits in step with src/constants/domain.ts of the web app.
     function validRoom(d) {
       return d.keys().hasOnly(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active', 'createdAt', 'updatedAt'])
         && d.keys().hasAll(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active'])
         && d.number is string && d.number.matches('[A-Za-z0-9-]{1,10}')
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
-        && d.type in ['Garden Room', 'Sea View Deluxe', 'Family Suite']
-        && d.amenities is list && d.amenities.hasOnly(['Air conditioning', 'Ceiling fan', 'Wardrobe', 'Wi-Fi', 'TV', 'Hot water', 'Mini fridge', 'Tea and coffee', 'Safe', 'Desk', 'Balcony', 'Sea view', 'Bathtub', 'Hair dryer', 'Iron', 'Garden view', 'Pool view', 'Private bathroom', 'Free toiletries', 'Towels', 'Slippers', 'Mosquito net', 'Seating area', 'Telephone', 'Satellite channels', 'Daily housekeeping', 'Room service', 'Laundry service (paid)', 'Free parking', 'Breakfast included', 'Extra bed on request', 'Pets allowed', 'Non-smoking', 'Smoking allowed'])
+        && d.type in ['Standard Room', 'Deluxe Room', 'Deluxe Suite', 'Premium Room', 'Premium Suite', 'Luxury Room', 'Luxury Suite', 'Family Suite', 'Villa']
+        && d.amenities is list && d.amenities.hasOnly(['King bed', 'Queen bed', '2 single beds', '1 single bed', 'Air conditioning', 'Ceiling fan', 'Wardrobe', 'Wi-Fi', 'TV', 'Hot water', 'Mini fridge', 'Tea and coffee', 'Safe', 'Desk', 'Balcony', 'Sea view', 'Bathtub', 'Hair dryer', 'Iron', 'Garden view', 'Pool view', 'Private bathroom', 'Free toiletries', 'Towels', 'Slippers', 'Mosquito net', 'Seating area', 'Telephone', 'Satellite channels', 'Daily housekeeping', 'Room service', 'Laundry service (paid)', 'Free parking', 'Breakfast included', 'Extra bed on request (paid)', 'Pets allowed', 'Non-smoking', 'Smoking allowed', 'Private terrace', 'Private plunge pool', 'Private garden', 'Living area', 'Dining area', 'Kitchenette', 'Coffee machine', 'Minibar', 'Bathrobe', 'Rain shower', 'Outdoor shower', 'Connecting rooms', 'Soundproofing', 'Bluetooth speaker', 'Butler service', 'Beach access'])
         && !(('Non-smoking' in d.amenities) && ('Smoking allowed' in d.amenities))
         && d.price is int && d.price > 0 && d.price <= 10000000
         && d.checkIn is string && d.checkIn.matches('([01][0-9]|2[0-3]):[0-5][0-9]')

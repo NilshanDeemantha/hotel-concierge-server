@@ -61,6 +61,10 @@ total, check-in/out times and status (staying now, paid, waiting for payment). I
 have not ended, up to three, soonest first; cancelled, expired and past ones are left out, so it is always current and
 nothing is copied or stored. No payment details or guest name are included. If the read fails Xenia answers without it.
 
+The booking also records who is staying (adults and children), shown in this context. `create_booking` refuses until Xenia's own
+previous message read the booking back (room, dates, party, total), and `check_dining_order` makes her ask who a one-person order is
+for when the stay has more guests.
+
 Beyond the bookings, Xenia decides what else is worth keeping: when a guest says something that helps us look after them
 (a diet or allergy, an arrival time, an occasion) she calls `remember_guest_note` with one short sentence
 (`messages/memory.py`, collection `guestMemory/{uid}`, admin-read only). The code only sets limits: 120 characters, 10 notes
@@ -126,7 +130,7 @@ Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`
 | `GET /health` | Health check |
 | `POST /register` | Creates an account, its `users/{uid}` profile and its conversation. JSON body: `name`, `phone` (optional), `email`, `password` (8 to 128 characters). Limited to 5 sign-ups per hour per address and 50 per hour in total. |
 | `POST /send_message` | Saves the signed-in user's message in their conversation. Needs the Firebase ID token as `Authorization: Bearer <token>`. JSON body: `text` (1 to 1000 characters). |
-| `POST /admin_save_room` | Admin. Creates a room, or updates it when `id` is given. JSON body: `number` (1 to 10 letters, digits or dashes, unique), `type` (`Garden Room`, `Sea View Deluxe` or `Family Suite`), `active` (optional, `true` or `false`, default `true`), `id` (optional, the room to update; 404 if it does not exist). |
+| `POST /admin_save_room` | Admin. Creates a room, or updates it when `id` is given. JSON body: `number` (1 to 10 letters, digits or dashes, unique), `type` (`Standard Room`, `Deluxe Room`, `Deluxe Suite`, `Premium Room`, `Premium Suite`, `Luxury Room`, `Luxury Suite`, `Family Suite` or `Villa`), `active` (optional, `true` or `false`, default `true`), `id` (optional, the room to update; 404 if it does not exist). |
 | `POST /admin_set_availability` | Admin. Sets a room's status for a range of nights. JSON body: `roomId`, `from` and `to` (`YYYY-MM-DD`, `to` is the end date and is not included, at most 60 nights), `status` (`booked`, `blocked` or `free`), `note` (optional, up to 200 characters). |
 | `POST /admin_send_message` | Admin. Saves a staff reply in a guest's conversation, which the guest's chat shows live. JSON body: `conversationId`, `text` (1 to 1000 characters). Saved with the role `staff`; 404 if the conversation does not exist. |
 

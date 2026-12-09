@@ -2,9 +2,8 @@ from unittest.mock import patch
 
 import flask
 import pytest
-from werkzeug.test import EnvironBuilder
-
 from firebase_functions import https_fn
+from werkzeug.test import EnvironBuilder
 
 import main
 
@@ -24,7 +23,6 @@ def test_health_rejects_other_methods():
     assert call("POST").status_code == 405
 
 
-# Each admin function and the handler it hands the request to.
 ADMIN_FUNCTIONS = {
     "admin_save_room": "admin.rooms.save_room",
     "admin_set_availability": "admin.availability.set_availability",
@@ -46,7 +44,7 @@ def admin_call(name, headers):
 
 
 @pytest.mark.parametrize("name", ADMIN_FUNCTIONS)
-@patch("admin.guard.auth.verify_id_token")
+@patch("core.http.auth.verify_id_token")
 def test_admin_functions_reject_a_non_admin(verify, name):
     verify.return_value = {"uid": "uid-1"}
     assert admin_call(name, {"Authorization": "Bearer good"}) == 403
