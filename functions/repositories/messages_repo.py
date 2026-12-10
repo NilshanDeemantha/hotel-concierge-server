@@ -110,3 +110,19 @@ def update_payment_message_status(db, booking_id: str, status: str) -> None:
             snap.reference.update({"payment.status": str(status)})
     except Exception:
         print(f"could not mark the payment messages of booking {booking_id} as {status}")
+
+
+def update_review_message_submitted(db, booking_id: str, *, stars: int, review_text: str) -> None:
+    """Marks every check-out review invite message tied to `booking_id` as submitted with its rating and text."""
+    try:
+        snaps = db.collection(Collection.MESSAGES).where(filter=FieldFilter("reviewBookingId", "==", booking_id)).stream()
+        for snap in snaps:
+            snap.reference.update(
+                {
+                    "review.status": "submitted",
+                    "review.stars": stars,
+                    "review.reviewText": review_text,
+                }
+            )
+    except Exception:
+        print(f"could not mark the review messages of booking {booking_id} as submitted")

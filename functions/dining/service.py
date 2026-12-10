@@ -31,9 +31,11 @@ def active_stay(db, uid: str, at: datetime | None = None) -> dict | None:
     return bookings_repo.find_active_stay(db, uid, at or now())
 
 
-def request_id(message_id: str) -> str:
-    """Deterministic dining request document ID per guest message."""
-    return f"{message_id}-dining"
+def request_id(message_id: str, order: dict, requested_for: datetime, service: str) -> str:
+    """Deterministic dining request document ID per distinct order in a guest message, so a retry never orders twice."""
+    dishes = sorted(f"{item['id']}:{item['specialRequest']}" for item in order["items"])
+    key = stable_sha1_id(order["meal"], *dishes, requested_for.isoformat(), service, length=10)
+    return f"{message_id}-dining-{key}"
 
 
 def _as_hotel_datetime(value: object) -> datetime | None:
@@ -111,7 +113,7 @@ def create_request(
 
     schedule = calculate_meal_schedule(order["meal"], requested_time, order["prepMinutes"], current_time, stay)
 
-    doc_id = request_id(message_id)
+    doc_id = request_id(message_id, order, schedule["requestedFor"], normalized_service)
     ref = db.collection(Collection.DINING_REQUESTS).document(doc_id)
     existing = ref.get()
     if existing.exists:

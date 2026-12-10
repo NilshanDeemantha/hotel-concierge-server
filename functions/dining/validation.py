@@ -31,14 +31,22 @@ _TIME_RE = re.compile(
 
 
 def _match_dish(want: str, pool: list[tuple[str, dict]]) -> tuple[tuple[str, dict] | None, list[str]]:
-    return fuzzy_find(
-        want,
-        pool,
-        get_id=lambda pair: pair[0],
-        get_name=lambda pair: pair[1].get("name", ""),
-        min_ratio=FUZZY_MIN_RATIO,
-        min_gap=FUZZY_MIN_GAP,
-    )
+    def find(name: str) -> tuple[tuple[str, dict] | None, list[str]]:
+        return fuzzy_find(
+            name,
+            pool,
+            get_id=lambda pair: pair[0],
+            get_name=lambda pair: pair[1].get("name", ""),
+            min_ratio=FUZZY_MIN_RATIO,
+            min_gap=FUZZY_MIN_GAP,
+        )
+
+    matched, ambiguous = find(want)
+    # Gemini sometimes adds the meal to a dish name: "Full English Breakfast" for "Full English".
+    bare = " ".join(word for word in normalize_key(want).split() if word not in MEALS)
+    if not matched and not ambiguous and bare and bare != normalize_key(want):
+        return find(bare)
+    return matched, ambiguous
 
 
 def dish_prep_minutes(dish: dict, meal: str) -> int:
@@ -76,7 +84,9 @@ def validate_order(db, meal: str, dishes: list, special_requests: list | None = 
 
     menu_items = menu_repo.list_menu_items(db)
     same_meal_pool = [(item_id, item) for item_id, item in menu_items if item.get("meal") == normalized_meal]
-    other_meal_pool = [(item_id, item) for item_id, item in menu_items if item.get("meal") != normalized_meal]
+    other_meal_pool = [
+        (item_id, item) for item_id, item in menu_items if item.get("meal") in MEALS and item.get("meal") != normalized_meal
+    ]
 
     chosen: list[dict] = []
     for want, note in asked:
@@ -86,9 +96,11 @@ def validate_order(db, meal: str, dishes: list, special_requests: list | None = 
         if not matched:
             elsewhere, _ = _match_dish(want, other_meal_pool)
             if elsewhere:
+                other_meal = elsewhere[1]["meal"]
                 raise DiningError(
-                    f"{elsewhere[1]['name']} is on the {elsewhere[1]['meal']} menu, "
-                    f"not the {normalized_meal} menu. An order is for one meal only."
+                    f"{elsewhere[1]['name']} is on the {other_meal} menu, not the {normalized_meal} menu, and "
+                    f"{other_meal} is served {MEAL_HOURS[other_meal]['served']}. An order is for one meal only: "
+                    f"check it as a {other_meal} order."
                 )
             raise DiningError(f'I could not find "{want}" on the {normalized_meal} menu. Please choose a dish from the menu.')
 
@@ -115,7 +127,8 @@ def validate_order(db, meal: str, dishes: list, special_requests: list | None = 
         duplicates = [item["name"] for item in chosen if item["course"] == course]
         if len(duplicates) > 1:
             raise DiningError(
-                f"You can order only one {label} at a time, but you chose {' and '.join(duplicates)}. Which one would you like?"
+                f"An order is one person's meal, so it can have only one {label}, but it has {' and '.join(duplicates)}. "
+                "If they are for different people, check one order per person; otherwise ask which one they would like."
             )
 
     chosen.sort(key=lambda item: course_order.index(item["course"]) if item["course"] in COURSES else len(COURSES))

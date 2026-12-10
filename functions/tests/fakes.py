@@ -6,8 +6,8 @@ from firebase_admin import firestore
 
 
 class Snap:
-    def __init__(self, id, data):
-        self.id, self._data, self.exists = id, data, data is not None
+    def __init__(self, id, data, reference=None):
+        self.id, self._data, self.exists, self.reference = id, data, data is not None, reference
 
     def to_dict(self):
         return None if self._data is None else {k: (dict(v) if isinstance(v, dict) else v) for k, v in self._data.items()}
@@ -40,7 +40,19 @@ class Ref:
         self.store.put(self.path, data)
 
     def update(self, data):
-        self.store.put(self.path, {**(self.store.docs[self.path]), **data})
+        doc = dict(self.store.docs[self.path])
+        for key, value in data.items():
+            if "." in key:
+                parts = key.split(".")
+                target = doc
+                for part in parts[:-1]:
+                    nested = dict(target.get(part) or {})
+                    target[part] = nested
+                    target = nested
+                target[parts[-1]] = value
+            else:
+                doc[key] = value
+        self.store.put(self.path, doc)
 
 
 class Query:
@@ -50,7 +62,11 @@ class Query:
     def _all(self):
         if self.rows is not None:
             return self.rows
-        return [Snap(p.split("/")[1], d) for p, d in self.store.docs.items() if p.startswith(self.name + "/")]
+        return [
+            Snap(p.split("/")[1], d, reference=Ref(self.store, p))
+            for p, d in self.store.docs.items()
+            if p.startswith(self.name + "/")
+        ]
 
     def where(self, filter):
         keep = {"==": lambda a, b: a == b, "in": lambda a, b: a in b}[filter.op_string]
@@ -64,8 +80,9 @@ class Query:
 
 
 class Collection(Query):
-    def document(self, id):
-        return Ref(self.store, f"{self.name}/{id}")
+    def document(self, id=None):
+        doc_id = id or f"auto-{len(self.store.docs) + 1}"
+        return Ref(self.store, f"{self.name}/{doc_id}")
 
 
 class Tx:

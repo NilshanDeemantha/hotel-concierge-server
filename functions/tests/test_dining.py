@@ -51,13 +51,21 @@ def test_a_shorter_order_and_the_dish_id_work(db):
 ])
 def test_two_dishes_of_the_same_course_are_refused_naming_both(db, dishes, words):
     message = refused(db, "dinner", dishes)
-    assert words in message and all(d in message for d in dishes)
+    assert words in message and all(d in message for d in dishes) and "check one order per person" in message
 
 
 def test_a_dish_of_another_meal_is_refused_and_says_where_it_is(db):
     message = refused(db, "dinner", ["Beef steak", "Fish cutlets (4)"])
     assert "Fish cutlets (4) is on the lunch menu, not the dinner menu" in message and "one meal only" in message
     assert "breakfast menu, not the lunch" in refused(db, "lunch", ["Full English"])
+    late = refused(db, "lunch", ["Mushroom risotto"])
+    assert "dinner is served 6:30 pm to 10:00 pm" in late and "check it as a dinner order" in late
+
+
+def test_a_dish_name_with_the_meal_added_still_matches_and_the_real_name_is_used(db):
+    assert validate_order(db, "breakfast", ["Full English Breakfast"])["items"][0]["name"] == "Full English"
+    assert "breakfast menu, not the lunch" in refused(db, "lunch", ["full english breakfast"])
+    assert "could not find" in refused(db, "breakfast", ["Breakfast"])
 
 
 def test_a_dish_that_is_on_two_menus_is_read_from_the_meal_asked(db):

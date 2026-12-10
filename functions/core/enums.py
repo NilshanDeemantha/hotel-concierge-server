@@ -36,6 +36,7 @@ class Collection(BaseStrEnum):
     DINING_REQUESTS = "diningRequests"
     GUEST_MEMORY = "guestMemory"
     STRIPE_EVENTS = "stripeEvents"
+    REVIEWS = "reviews"
 
 
 class RoomType(BaseStrEnum):
@@ -520,3 +521,36 @@ class PromptSection(BaseStrEnum):
     BOOKING = "booking"
     DINING = "dining"
     GUARDRAILS = "guardrails"
+
+
+class ReviewCategory(BaseStrEnum):
+    """Stay aspects guests rate in the check-out Google review modal."""
+
+    ROOM = "room"
+    FOOD = "food"
+    PLACE = "place"
+    VALUE = "value"
+    SERVICE = "service"
+
+
+class ReviewOption(BaseStrEnum):
+    """Allowed per-category rating choices in the check-out review modal."""
+
+    EXCELLENT = "excellent"
+    GOOD = "good"
+    NORMAL = "normal"
+    BAD = "bad"
+
+
+class ReviewMessageStatus(BaseStrEnum):
+    """Lifecycle status reflected on check-out review chat messages (`review.status`)."""
+
+    PENDING = "pending"
+    SUBMITTED = "submitted"
+
+
+class ArchiveReason(BaseStrEnum):
+    """Reason recorded when a guest conversation is archived."""
+
+    AUTO_CHECKOUT = "auto_checkout"
+    MANUAL = "manual"
