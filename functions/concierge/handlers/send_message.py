@@ -15,7 +15,10 @@ def send_message(req: https_fn.Request) -> https_fn.Response:
     """Saves the signed-in guest's message in their conversation and enqueues Xenia's reply."""
 
     def handle() -> tuple[dict, int]:
-        uid = verify_bearer_claims(req, error_cls=ChatError)["uid"]
+        claims = verify_bearer_claims(req, error_cls=ChatError)
+        if claims.get("admin") is True or claims.get("restaurant") is True:
+            raise ChatError(403, "Xenia guest chat is not available for internal staff accounts.")
+        uid = claims["uid"]
         text = chat.validate_text(req.get_json(silent=True))
         saved = chat.add_user_message(uid, text)
         enqueue_answer(saved["messageId"])

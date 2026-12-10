@@ -18,6 +18,7 @@ ROOM = {
     "name": "Ocean Breeze",
     "type": "Deluxe Room",
     "price": 32000,
+    "maxGuests": 3,
     "active": True,
     "amenities": ["Sea view", "Wi-Fi"],
     "checkIn": "14:00",
@@ -221,7 +222,8 @@ def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
         assert set(tools_map) == {
             "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
             "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
-            "check_dining_order", "place_dining_request", "remember_guest_note", "escalate_to_staff",
+            "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
+            "remember_guest_note", "escalate_to_staff",
         }
         assert "error" in tools_map["create_booking"]("r1", "2026-12-20", "2026-12-23", 2, 1, False) and not effects.booked
         assert "error" in tools_map["check_availability"]("2026-12-23", "2026-12-20")
@@ -312,3 +314,130 @@ def test_show_room_photos_tool_collects_urls_for_the_answer_and_never_raises(wor
 
     with patch("concierge.tools.guarded.firestore.client", side_effect=RuntimeError("down")):
         assert "error" in {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m9"))}["show_room_photos"]("202")
+
+
+def test_discounted_room_prices_flow_through_catalog_and_bookings(world):
+    store, db = world
+    store.put(
+        "rooms/r1",
+        {
+            **ROOM,
+            "price": 34005,
+            "discountPercent": 15,
+            "discountedPrice": 28904,
+            "halfBoardMealPrice": 5500,
+            "fullBoardMealPrice": 10000,
+            "halfBoardPrice": 34404,
+            "fullBoardPrice": 38904,
+        },
+    )
+    listed = catalog.list_rooms(db)["roomTypes"]["Deluxe Room"][0]
+    assert listed["pricePerNightLKR"] == 28904
+    assert listed["originalPricePerNightLKR"] == 34005
+    assert listed["discountPercent"] == 15
+    assert listed["halfBoardMealPriceLKR"] == 5500
+    assert listed["halfBoardPricePerNightLKR"] == 34404
+    assert listed["fullBoardMealPriceLKR"] == 10000
+    assert listed["fullBoardPricePerNightLKR"] == 38904
+
+    free = catalog.find_rooms(db, "2026-12-20", "2026-12-23")
+    r1 = next(item for item in free["freeRooms"] if item["roomId"] == "r1")
+    assert r1["pricePerNightLKR"] == 28904
+    assert r1["halfBoardPricePerNightLKR"] == 34404
+    assert r1["fullBoardPricePerNightLKR"] == 38904
+    assert r1["totalLKR"] == 28904 * 3
+    assert r1["halfBoardTotalLKR"] == 34404 * 3
+    assert r1["fullBoardTotalLKR"] == 38904 * 3
+
+    made = book(db)
+    assert made["mealPlan"] == "BB"
+    assert made["pricePerNightLKR"] == 28904
+    assert made["totalLKR"] == 28904 * 3
+    assert "Bed & Breakfast" in booking_messages.confirmation_text(made)
+
+    hb = booking_service.book_room(
+        db,
+        uid="u1",
+        conversation_id="c1",
+        message_id="m-hb",
+        room_id="r1",
+        check_in="2026-12-24",
+        check_out="2026-12-26",
+        adults=2,
+        children=0,
+        meal_plan="HB",
+    )
+    assert hb["mealPlan"] == "HB"
+    assert hb["pricePerNightLKR"] == 34404
+    assert hb["totalLKR"] == 34404 * 2
+    assert "Half Board" in booking_messages.confirmation_text(hb)
+
+    fb = booking_service.book_room(
+        db,
+        uid="u2",
+        conversation_id="c2",
+        message_id="m-fb",
+        room_id="r1",
+        check_in="2026-12-27",
+        check_out="2026-12-29",
+        adults=2,
+        children=0,
+        meal_plan="Full Board",
+    )
+    assert fb["mealPlan"] == "FB"
+    assert fb["pricePerNightLKR"] == 38904
+    assert fb["totalLKR"] == 38904 * 2
+    assert "Full Board" in booking_messages.confirmation_text(fb)
+
+    with pytest.raises(BookingError):
+        booking_service.book_room(
+            db,
+            uid="u2",
+            conversation_id="c2",
+            message_id="m-bad",
+            room_id="r1",
+            check_in="2026-12-30",
+            check_out="2026-12-31",
+            adults=2,
+            children=0,
+            meal_plan="all-inclusive",
+        )
+
+
+def test_room_max_guests_filters_availability_and_blocks_over_capacity_bookings(world):
+    store, db = world
+    store.put("rooms/r1", {**ROOM, "maxGuests": 2})
+    store.put("rooms/r2", {**ROOM, "number": "801", "name": "Room 801", "type": "Villa", "price": 145000, "maxGuests": 6})
+
+    for_two = catalog.find_rooms(db, "2026-12-20", "2026-12-22", guests=2)["freeRooms"]
+    assert {r["roomId"] for r in for_two} == {"r1", "r2"}
+    for_five = catalog.find_rooms(db, "2026-12-20", "2026-12-22", guests=5)["freeRooms"]
+    assert [r["roomId"] for r in for_five] == ["r2"]
+    assert for_five[0]["maxGuests"] == 6
+
+    with pytest.raises(BookingError) as exc:
+        booking_service.book_room(
+            db,
+            uid="u1",
+            conversation_id="c1",
+            message_id="m-over",
+            room_id="r1",
+            check_in="2026-12-20",
+            check_out="2026-12-22",
+            adults=2,
+            children=1,
+        )
+    assert "up to 2 guests" in exc.value.message
+
+    villa = booking_service.book_room(
+        db,
+        uid="u1",
+        conversation_id="c1",
+        message_id="m-villa",
+        room_id="r2",
+        check_in="2026-12-20",
+        check_out="2026-12-22",
+        adults=4,
+        children=2,
+    )
+    assert villa["adults"] == 4 and villa["children"] == 2

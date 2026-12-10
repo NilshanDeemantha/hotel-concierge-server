@@ -3,26 +3,53 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Who may read what, from a browser:
-    // - A signed-in guest may read only their own conversation and messages, so the chat updates live.
-    // - A signed-in admin (an account with the `admin` claim set to true) may also read every conversation,
-    //   every message, every guest profile in `users`, every room and all availability, for the staff dashboard.
-    // - Nobody else may read anything. Guests cannot read `users`, `rooms` or `availability`.
-    // Writing from a browser: only an admin may write a room or availability, and only a valid one (see validRoom, validAvailability). Nothing else
-    // is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
+    // - Anyone (including unauthenticated visitors) may read active rooms (`active == true`) for the public site;
+    //   inactive rooms remain hidden from non-admins.
+    // - A signed-in guest (without the `restaurant` claim) may also read only their own conversation and messages, so the chat updates live.
+    // - A signed-in restaurant staff member (an account with the `restaurant` claim set to true) may read
+    //   `menuItems` and `diningRequests` for the kitchen dashboard, and cannot access Xenia guest chat
+    //   (`conversations` or `messages`) or any other private collection.
+    // - A signed-in admin (an account with the `admin` claim set to true) may read every conversation,
+    //   every message, every guest profile in `users`, every room (active and inactive), all availability,
+    //   bookings, payments, menu items, dining requests and guest memory, for the staff dashboard.
+    // - Nobody else may read anything. Guests cannot read `users`, inactive `rooms`, `availability`, `bookings`,
+    //   `payments`, `menuItems`, `diningRequests` or `guestMemory`.
+    // Writing from a browser:
+    // - Only an admin may create or update a room or availability, and only a valid one (see validRoom, validAvailability).
+    // - Kitchen staff (admins or restaurant staff) may update `diningRequests` solely to advance status
+    //   (`requested` -> `preparing` -> `served`) with server timestamps (see validDiningStatusUpdate).
+    // - Nothing else is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
     function isAdmin() {
       return request.auth != null && request.auth.token.get('admin', false) == true;
     }
 
+    function isRestaurant() {
+      return request.auth != null && request.auth.token.get('restaurant', false) == true;
+    }
+
+    function isKitchenStaff() {
+      return isAdmin() || isRestaurant();
+    }
+
     // Keep the lists and limits in step with src/constants/domain.ts of the web app.
     function validRoom(d) {
-      return d.keys().hasOnly(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active', 'createdAt', 'updatedAt'])
-        && d.keys().hasAll(['number', 'name', 'type', 'amenities', 'price', 'checkIn', 'checkOut', 'notice', 'photos', 'active'])
+      return d.keys().hasOnly(['number', 'name', 'type', 'amenities', 'price', 'discountPercent', 'discountedPrice', 'halfBoardMealPrice', 'fullBoardMealPrice', 'halfBoardPrice', 'fullBoardPrice', 'maxGuests', 'checkIn', 'checkOut', 'notice', 'photos', 'active', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['number', 'name', 'type', 'amenities', 'price', 'discountPercent', 'discountedPrice', 'halfBoardMealPrice', 'fullBoardMealPrice', 'halfBoardPrice', 'fullBoardPrice', 'maxGuests', 'checkIn', 'checkOut', 'notice', 'photos', 'active'])
         && d.number is string && d.number.matches('[A-Za-z0-9-]{1,10}')
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
         && d.type in ['Standard Room', 'Deluxe Room', 'Deluxe Suite', 'Premium Room', 'Premium Suite', 'Luxury Room', 'Luxury Suite', 'Family Suite', 'Villa']
         && d.amenities is list && d.amenities.hasOnly(['King bed', 'Queen bed', '2 single beds', '1 single bed', 'Air conditioning', 'Ceiling fan', 'Wardrobe', 'Wi-Fi', 'TV', 'Hot water', 'Mini fridge', 'Tea and coffee', 'Safe', 'Desk', 'Balcony', 'Sea view', 'Bathtub', 'Hair dryer', 'Iron', 'Garden view', 'Pool view', 'Private bathroom', 'Free toiletries', 'Towels', 'Slippers', 'Mosquito net', 'Seating area', 'Telephone', 'Satellite channels', 'Daily housekeeping', 'Room service', 'Laundry service (paid)', 'Free parking', 'Breakfast included', 'Extra bed on request (paid)', 'Pets allowed', 'Non-smoking', 'Smoking allowed', 'Private terrace', 'Private plunge pool', 'Private garden', 'Living area', 'Dining area', 'Kitchenette', 'Coffee machine', 'Minibar', 'Bathrobe', 'Rain shower', 'Outdoor shower', 'Connecting rooms', 'Soundproofing', 'Bluetooth speaker', 'Butler service', 'Beach access'])
         && !(('Non-smoking' in d.amenities) && ('Smoking allowed' in d.amenities))
         && d.price is int && d.price > 0 && d.price <= 10000000
+        && d.discountPercent is int && d.discountPercent >= 10 && d.discountPercent <= 50
+        && d.discountedPrice is int && d.discountedPrice > 0 && d.discountedPrice < d.price
+        && d.discountedPrice * 100 <= d.price * (100 - d.discountPercent) + 50
+        && d.price * (100 - d.discountPercent) + 50 < (d.discountedPrice + 1) * 100
+        && d.halfBoardMealPrice is int && d.halfBoardMealPrice >= 0 && d.halfBoardMealPrice <= 10000000
+        && d.fullBoardMealPrice is int && d.fullBoardMealPrice >= d.halfBoardMealPrice && d.fullBoardMealPrice <= 10000000
+        && d.halfBoardPrice is int && d.halfBoardPrice == d.discountedPrice + d.halfBoardMealPrice
+        && d.fullBoardPrice is int && d.fullBoardPrice == d.discountedPrice + d.fullBoardMealPrice
+        && d.maxGuests is int && d.maxGuests >= 1 && d.maxGuests <= 12
         && d.checkIn is string && d.checkIn.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
         && d.checkOut is string && d.checkOut.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
         && int(d.checkIn[0:2]) * 60 + int(d.checkIn[3:5]) - int(d.checkOut[0:2]) * 60 - int(d.checkOut[3:5]) >= 120
@@ -43,19 +70,37 @@ service cloud.firestore {
         && d.days is map && d.days.size() <= 31;
     }
 
+    // Kitchen staff may only advance diningRequests forward (`requested` -> `preparing` -> `served`)
+    // with server timestamps; all other fields, backwards transitions, and client cancellations are denied.
+    function validDiningStatusUpdate(oldData, newData) {
+      return (
+          oldData.status == 'requested'
+          && newData.status == 'preparing'
+          && newData.diff(oldData).affectedKeys().hasOnly(['status', 'prepStartedAt', 'updatedAt'])
+          && newData.prepStartedAt == request.time
+          && newData.updatedAt == request.time
+        ) || (
+          oldData.status == 'preparing'
+          && newData.status == 'served'
+          && newData.diff(oldData).affectedKeys().hasOnly(['status', 'servedAt', 'updatedAt'])
+          && newData.servedAt == request.time
+          && newData.updatedAt == request.time
+        );
+    }
+
     match /conversations/{id} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /messages/{id} {
-      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /users/{id} {
       allow read: if isAdmin();
     }
     match /rooms/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() && validRoom(request.resource.data);
     }
     // Bookings are written by Xenia (the server); admins may read them.
@@ -66,13 +111,15 @@ service cloud.firestore {
     match /payments/{id} {
       allow read: if isAdmin();
     }
-    // The dishes of the à la carte menu, written by scripts/seed_menu.py (and later by staff through the server); admins may read.
+    // The dishes of the à la carte menu, written by scripts/seed_menu.py (and later by staff through the server); kitchen staff may read.
     match /menuItems/{id} {
-      allow read: if isAdmin();
+      allow read: if isKitchenStaff();
     }
-    // Dining requests (what a guest ordered, for which room, the total), written by the server; admins may read.
+    // Dining requests (what a guest ordered, for which room, the total), created by the server;
+    // kitchen staff may read and advance status (`requested` -> `preparing` -> `served`).
     match /diningRequests/{id} {
-      allow read: if isAdmin();
+      allow read: if isKitchenStaff();
+      allow update: if isKitchenStaff() && validDiningStatusUpdate(resource.data, request.resource.data);
     }
     // What a guest told Xenia (diet, arrival time...), written by the server; admins may read.
     match /guestMemory/{uid} {

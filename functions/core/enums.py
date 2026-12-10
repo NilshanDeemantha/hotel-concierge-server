@@ -312,12 +312,93 @@ def default_amenities_for(room_type: RoomType) -> list[str]:
     return [amenity.value for amenity in ROOM_TYPE_DEFAULT_AMENITIES[room_type]]
 
 
+ROOM_TYPE_DEFAULT_DISCOUNT: dict[RoomType, int] = {
+    RoomType.STANDARD_ROOM: 10,
+    RoomType.DELUXE_ROOM: 15,
+    RoomType.DELUXE_SUITE: 20,
+    RoomType.PREMIUM_ROOM: 20,
+    RoomType.PREMIUM_SUITE: 25,
+    RoomType.LUXURY_ROOM: 25,
+    RoomType.LUXURY_SUITE: 30,
+    RoomType.FAMILY_SUITE: 35,
+    RoomType.VILLA: 40,
+}
+
+
+def default_discount_for(room_type: RoomType) -> int:
+    """Returns the default discount percentage (10–50%) for a given room type."""
+    return ROOM_TYPE_DEFAULT_DISCOUNT[room_type]
+
+
+# Default per-night meal-plan supplements in LKR: (half_board_1_meal, full_board_2_meals).
+ROOM_TYPE_DEFAULT_BOARD_SUPPLEMENTS: dict[RoomType, tuple[int, int]] = {
+    RoomType.STANDARD_ROOM: (4500, 8500),
+    RoomType.DELUXE_ROOM: (5500, 10000),
+    RoomType.DELUXE_SUITE: (6000, 11000),
+    RoomType.PREMIUM_ROOM: (6000, 11000),
+    RoomType.PREMIUM_SUITE: (6500, 12000),
+    RoomType.LUXURY_ROOM: (7000, 13000),
+    RoomType.LUXURY_SUITE: (8000, 15000),
+    RoomType.FAMILY_SUITE: (9500, 17500),
+    RoomType.VILLA: (11000, 20000),
+}
+
+
+def default_board_supplements_for(room_type: RoomType) -> tuple[int, int]:
+    """Returns default (halfBoardMealPrice, fullBoardMealPrice) supplements in LKR for a room type."""
+    return ROOM_TYPE_DEFAULT_BOARD_SUPPLEMENTS[room_type]
+
+
+# Default maximum guest capacity (head count) per room type.
+ROOM_TYPE_DEFAULT_MAX_GUESTS: dict[RoomType, int] = {
+    RoomType.STANDARD_ROOM: 2,
+    RoomType.DELUXE_ROOM: 2,
+    RoomType.DELUXE_SUITE: 3,
+    RoomType.PREMIUM_ROOM: 2,
+    RoomType.PREMIUM_SUITE: 3,
+    RoomType.LUXURY_ROOM: 2,
+    RoomType.LUXURY_SUITE: 4,
+    RoomType.FAMILY_SUITE: 4,
+    RoomType.VILLA: 6,
+}
+
+
+def default_max_guests_for(room_type: RoomType) -> int:
+    """Returns the default maximum head count for a given room type."""
+    return ROOM_TYPE_DEFAULT_MAX_GUESTS[room_type]
+
+
 class AvailabilityStatus(BaseStrEnum):
     """Night-level room availability actions and states."""
 
     BOOKED = "booked"
     BLOCKED = "blocked"
     FREE = "free"
+
+
+class MealPlan(BaseStrEnum):
+    """Stay board basis: BB (breakfast included), HB (BB + 1 extra meal), FB (BB + 2 extra meals)."""
+
+    BB = "BB"
+    HB = "HB"
+    FB = "FB"
+
+
+MEAL_PLAN_LABELS: dict[MealPlan, str] = {
+    MealPlan.BB: "Bed & Breakfast",
+    MealPlan.HB: "Half Board",
+    MealPlan.FB: "Full Board",
+}
+
+
+def meal_plan_label(code: str | None) -> str:
+    """Returns the human-readable board name for a stored meal plan code, or '' if unset."""
+    if not code:
+        return ""
+    try:
+        return MEAL_PLAN_LABELS[MealPlan(code)]
+    except ValueError:
+        return ""
 
 
 class BookingStatus(BaseStrEnum):
@@ -398,10 +479,18 @@ class DiningService(BaseStrEnum):
     RESTAURANT = "restaurant"
 
 
+class UserRole(BaseStrEnum):
+    """Staff custom-claim role names stored on Firebase Auth tokens."""
+
+    ADMIN = "admin"
+    RESTAURANT = "restaurant"
+
+
 class DiningRequestStatus(BaseStrEnum):
     """Lifecycle states of a `diningRequests` document."""
 
     REQUESTED = "requested"
+    PREPARING = "preparing"
     SERVED = "served"
     CANCELLED = "cancelled"
 

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import stripe
 from firebase_admin import auth, firestore
 
-from core.enums import BookingStatus, Collection, PaymentRecordStatus
+from core.enums import BookingStatus, Collection, PaymentRecordStatus, meal_plan_label
 from core.errors import PaymentError
 from payments import config
 from utils.datetime_utils import utc_now
@@ -33,6 +33,8 @@ def create_session(db, booking: dict) -> dict:
     deadline = _deadline(booking)
     email = _guest_email(booking["uid"])
     room_label = booking["roomName"] or booking["roomType"]
+    board = meal_plan_label(booking.get("mealPlan"))
+    board_prefix = f"{board} · " if board else ""
 
     session = stripe.checkout.Session.create(
         mode="payment",
@@ -47,7 +49,7 @@ def create_session(db, booking: dict) -> dict:
                 "product_data": {
                     "name": f"{room_label} ({booking['roomType']}), room {booking['roomNumber']}",
                     "description": (
-                        f"{booking['checkIn']} to {booking['checkOut']}, "
+                        f"{board_prefix}{booking['checkIn']} to {booking['checkOut']}, "
                         f"{booking['nights']} night(s). Booking {booking['reference']}"
                     ),
                 },

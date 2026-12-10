@@ -46,6 +46,12 @@ def _dispatch_follow_up_notices(db, message: dict, message_id: str, effects: Rep
     for request in effects.dining_made:
         dining_messages.send_confirmation(message, message_id, request)
 
+    for request in effects.dining_updated:
+        dining_messages.send_update_confirmation(message, message_id, request)
+
+    for request in effects.dining_cancelled:
+        dining_messages.send_cancellation(message, message_id, request)
+
     for booking, quote in effects.cancelled:
         payment_notices.guest_cancelled(booking, quote)
 

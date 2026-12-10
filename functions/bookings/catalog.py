@@ -15,15 +15,18 @@ def list_rooms(db) -> dict:
     return {"roomTypes": by_type}
 
 
-def find_rooms(db, check_in: str, check_out: str, room_type: str = "") -> dict:
-    """Finds active rooms free across every night of the stay with total price in LKR."""
+def find_rooms(db, check_in: str, check_out: str, room_type: str = "", guests: int = 0) -> dict:
+    """Finds active rooms free across every night of the stay (optionally filtered by type and head count)."""
     nights = parse_stay(check_in, check_out)
     taken = availability_repo.fetch_taken_days(db, nights)
     wanted_type = room_type.strip().lower()
+    min_guests = guests if type(guests) is int and guests > 0 else 0
     free: list[dict] = []
 
     for room_id, data in rooms_repo.list_active_rooms(db):
         if wanted_type and data.get("type", "").lower() != wanted_type:
+            continue
+        if min_guests and rooms_repo.room_max_guests(data) < min_guests:
             continue
         is_taken = any(
             availability_repo.day_key(night) in taken.get(availability_repo.doc_id(room_id, night), {})
@@ -31,7 +34,13 @@ def find_rooms(db, check_in: str, check_out: str, room_type: str = "") -> dict:
         )
         if is_taken:
             continue
-        free.append({**rooms_repo.room_view(room_id, data), "totalLKR": data.get("price", 0) * len(nights)})
+        view = rooms_repo.room_view(room_id, data)
+        entry = {**view, "totalLKR": view["pricePerNightLKR"] * len(nights)}
+        if "halfBoardPricePerNightLKR" in view:
+            entry["halfBoardTotalLKR"] = view["halfBoardPricePerNightLKR"] * len(nights)
+        if "fullBoardPricePerNightLKR" in view:
+            entry["fullBoardTotalLKR"] = view["fullBoardPricePerNightLKR"] * len(nights)
+        free.append(entry)
 
     return {"checkIn": check_in, "checkOut": check_out, "nights": len(nights), "freeRooms": free}
 

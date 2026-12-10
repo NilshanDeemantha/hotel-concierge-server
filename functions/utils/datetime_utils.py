@@ -56,3 +56,17 @@ def format_hotel_time(when: datetime) -> str:
     """Formats a timestamp for guest messages in Sri Lanka time."""
     local = when.astimezone(HOTEL_TIMEZONE)
     return f"{local:%H:%M} on {local.day} {local:%B %Y} (Sri Lanka time)"
+
+
+def format_hotel_clock(when: datetime) -> str:
+    """Formats a timestamp as a friendly 12-hour Sri Lanka clock (e.g. '7:25 pm')."""
+    local = when.astimezone(HOTEL_TIMEZONE)
+    hour = local.hour % 12 or 12
+    meridiem = "am" if local.hour < 12 else "pm"
+    return f"{hour}:{local.minute:02d} {meridiem}"
+
+
+def format_hotel_clock_and_date(when: datetime) -> str:
+    """Formats a timestamp as '7:25 pm on 21 December 2026 (Sri Lanka time)'."""
+    local = when.astimezone(HOTEL_TIMEZONE)
+    return f"{format_hotel_clock(local)} on {local.day} {local:%B %Y} (Sri Lanka time)"
