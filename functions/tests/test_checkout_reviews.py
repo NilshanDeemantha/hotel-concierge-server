@@ -92,6 +92,7 @@ def world():
 def test_scheduler_runs_at_9am_sri_lanka_time_and_functions_are_exported():
     assert "send_checkout_day_reviews" in main.__all__
     assert "submit_review" in main.__all__
+    assert GOOGLE_REVIEW_URL == "https://search.google.com/local/writereview?placeid=ChIJiR-8v89z4ToRi-o8ocE9STY"
     endpoint = handlers.send_checkout_day_reviews.__firebase_endpoint__
     assert endpoint.scheduleTrigger["schedule"] == "0 9 * * *"
     assert endpoint.scheduleTrigger["timeZone"] == "Asia/Colombo"
