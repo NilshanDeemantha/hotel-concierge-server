@@ -16,9 +16,10 @@ MAX_CHILDREN = 6
 # Matches 3-digit room numbers standing alone (not inside prices like "96,000").
 ROOM_NUMBER_IN_TEXT_RE = re.compile(r"(?<![\d,])\d{3}(?![\d,])")
 READ_BACK_REQUIRED_MESSAGE = (
-    "Not yet. First send the guest a message that names this one room, the arrival and departure dates, who is staying "
-    "(adults and children: ask if any children are joining if they only named adults), and the total price in LKR, and "
-    "asks them to confirm. Only after they say yes to that, call create_booking. Do not mention this note."
+    "Not yet: nothing was booked and the room is NOT reserved, so never tell the guest it is. Send the read-back again: "
+    "a message that names this one room, the arrival and departure dates, who is staying (adults and children: ask if "
+    "any children are joining if they only named adults), and the total price in LKR, and asks them to confirm. Only "
+    "after they say yes to that, call create_booking. Do not mention this note."
 )
 
 PHOTO_URL_PREFIXES = (ROOM_PHOTO_URL_PREFIX,)

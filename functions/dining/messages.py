@@ -4,7 +4,6 @@ from google.api_core.exceptions import AlreadyExists
 
 from concierge.runtime import chat
 from core.enums import DiningService
-from dining.service import request_id
 from utils.datetime_utils import format_hotel_clock, format_hotel_clock_and_date
 from utils.formatting import format_lkr
 
@@ -73,7 +72,7 @@ def send_confirmation(message: dict, message_id: str, request: dict) -> None:
         chat.save_notice(
             message["conversationId"],
             message["uid"],
-            f"{request_id(message_id)}-message",
+            f"{message_id}-dining-placed-{request['reference']}",
             request_text(request),
         )
     except AlreadyExists:

@@ -241,10 +241,13 @@ def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
         assert "error" in {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m9"))}["list_rooms"]()
 
 
-def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(world):
+def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(world, capsys):
     store, db = world
     full = "Room 202 from 20 to 23 December for 2 adults and no children: LKR 96,000 in total. Shall I book it?"
-    assert booking_validation.read_back_problem(full, "202", "2026-12-20", "2026-12-23") == ""
+    assert booking_validation.read_back_problem(full, "202", "2026-12-20", "2026-12-23", 0) == ""
+    adults_only = "Room 202 for 2 adults, B&B, 20 to 23 December: LKR 96,000 in total. Shall I book it?"
+    assert booking_validation.read_back_problem(adults_only, "202", "2026-12-20", "2026-12-23", 0) == ""
+    assert booking_validation.read_back_problem(adults_only, "202", "2026-12-20", "2026-12-23", 1).startswith("Not yet")
     for text in (
         "",
         "Which room and how many adults and children? Room 202 is LKR 32,000, room 101 LKR 18,500, 20 to 23 December",
@@ -252,13 +255,15 @@ def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(wo
         "Room 101 from 20 to 23 December for 2 adults and 1 child: LKR 96,000",
         "Room 202 for 2 adults and 1 child: LKR 96,000 in total",  # no dates
     ):
-        assert booking_validation.read_back_problem(text, "202", "2026-12-20", "2026-12-23").startswith("Not yet")
+        assert booking_validation.read_back_problem(text, "202", "2026-12-20", "2026-12-23", 1).startswith("Not yet")
 
     no_readback = [{"role": "assistant", "content": "Which room?"}, {"role": "user", "content": "just book it"}]
     with patch("concierge.tools.booking_tools.chat.recent_messages", return_value=no_readback):
         create_booking = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "mq", db_factory=lambda: db))}["create_booking"]
         asked = create_booking("202", "2026-12-20", "2026-12-23", 2, 0, True)
-    assert asked["error"].startswith("Not yet") and not [k for k in store.docs if k.startswith("bookings/")]
+    assert asked["reserved"] is False and asked["error"].startswith("Not yet: nothing was booked")
+    assert not [k for k in store.docs if k.startswith("bookings/")]
+    assert "xenia tool refused: Not yet" in capsys.readouterr().out
 
 
 def test_resolve_room_by_number_name_or_id_and_only_active_rooms(world):

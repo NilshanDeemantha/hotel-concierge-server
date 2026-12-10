@@ -88,7 +88,8 @@ def build_dining_tools(ctx: ToolContext) -> list:
                 notes.append(
                     f"The stay is for {party}, but an order is one person's meal (one dish per course). Before asking "
                     "the guest to confirm, ask once who this order is for and what the others will have; they may order "
-                    "for the others too, or say they will not."
+                    "for the others too, or say they will not. When they order for several people, check and place one "
+                    "order per person; never merge several people's dishes into one order or ask them to drop dishes."
                 )
 
             result: dict = {
@@ -174,6 +175,16 @@ def build_dining_tools(ctx: ToolContext) -> list:
                 special_requests=special_requests,
             )
             ctx.effects.add_unique_dining(made)
+            if made.get("alreadyRequested"):
+                return {
+                    "alreadyRequested": True,
+                    "reference": made["reference"],
+                    "note": (
+                        f"Nothing new was saved: this exact order (same dishes, time and service) is already placed as "
+                        f"{made['reference']}, so count it once. If the guest wants the same order again for another "
+                        "person, ask them to confirm that second order."
+                    ),
+                }
             return {
                 "requested": True,
                 "reference": made["reference"],

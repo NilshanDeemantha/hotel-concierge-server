@@ -31,7 +31,7 @@ def validate_party(adults: int, children: int = 0) -> None:
         )
 
 
-def read_back_problem(text: str, room_number: str, check_in: str, check_out: str) -> str:
+def read_back_problem(text: str, room_number: str, check_in: str, check_out: str, children: int) -> str:
     """Returns '' when Xenia's last message read back this exact booking (room, dates, total, party); else guidance.
 
     The model says `guest_has_confirmed=True` too easily, so we verify the assistant's prior read-back server-side.
@@ -44,7 +44,7 @@ def read_back_problem(text: str, room_number: str, check_in: str, check_out: str
         or not (has_day(check_in) and has_day(check_out))
         or "lkr" not in normalized
         or "adult" not in normalized
-        or "child" not in normalized
+        or (children > 0 and "child" not in normalized)
     ):
         return READ_BACK_REQUIRED_MESSAGE
     return ""

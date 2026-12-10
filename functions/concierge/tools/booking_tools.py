@@ -50,8 +50,9 @@ def build_booking_tools(ctx: ToolContext) -> list:
                 "",
             )
             number = (db.collection(Collection.ROOMS).document(room_id).get().to_dict() or {}).get("number", "")
-            if problem := booking_validation.read_back_problem(last_assistant, number, check_in, check_out):
-                return {"error": problem}
+            if problem := booking_validation.read_back_problem(last_assistant, number, check_in, check_out, children):
+                print(f"xenia tool refused: {problem}")
+                return {"reserved": False, "error": problem}
 
             made = booking_service.book_room(
                 db,
