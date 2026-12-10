@@ -34,6 +34,7 @@ def test_validate_cleans_input():
         "phone": "+94 77 123 4567",
         "email": "nimal@example.com",
         "password": "correct-horse",
+        "invite": "",
     }
 
 
@@ -42,6 +43,7 @@ def test_validate_cleans_input():
     {"phone": "abc12345"}, {"phone": "123"},
     {"email": "not-an-email"}, {"email": "a@b"},
     {"password": "short"}, {"password": "x" * 129}, {"password": None},
+    {"invite": "x" * 65}, {"invite": 5}, {"invite": "abc", "phone": ""},
 ])
 def test_validate_rejects_bad_input(change):
     with pytest.raises(SignupError) as error:
@@ -140,3 +142,13 @@ def test_register_is_rate_limited(create_user, firestore):
 def test_register_rejects_get_and_large_bodies():
     assert call(EnvironBuilder(method="GET", path="/")).status_code == 405
     assert post({**VALID, "name": "x" * 5000}).status_code == 413
+
+
+@patch("users.register.firestore")
+@patch("users.register.signup_links.redeem")
+@patch("users.service.auth.create_user")
+def test_register_with_an_invite_adds_a_login_to_the_whatsapp_account(create_user, redeem, firestore):
+    assert post({**VALID, "invite": "tok"}).status_code == 201
+    redeem.assert_called_once()
+    assert redeem.call_args.args[1] == "tok" and redeem.call_args.args[2]["phone"] == "+94 77 123 4567"
+    create_user.assert_not_called()

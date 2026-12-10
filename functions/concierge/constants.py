@@ -47,6 +47,8 @@ NOT_A_NOTE_RE = re.compile(
 
 # Enum-derived arrays and tool response projections.
 HOTEL_TOPICS = HotelTopic.values()
-PROMPT_SECTIONS = PromptSection.values()
+PROMPT_SECTIONS = (PromptSection.PERSONA, PromptSection.BOOKING, PromptSection.DINING, PromptSection.GUARDRAILS)
+# WhatsApp only books rooms: no dining, plus its own rules last so they win.
+WHATSAPP_PROMPT_SECTIONS = (PromptSection.PERSONA, PromptSection.BOOKING, PromptSection.GUARDRAILS, PromptSection.WHATSAPP)
 LIVE_BOOKING_STATUSES = (BookingStatus.CONFIRMED, BookingStatus.PAYMENT_PENDING)
 DISH_PUBLIC_FIELDS = ("name", "course", "priceLKR", "prepMinutes", "labels", "description")

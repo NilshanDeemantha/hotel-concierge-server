@@ -37,6 +37,7 @@ class Collection(BaseStrEnum):
     GUEST_MEMORY = "guestMemory"
     STRIPE_EVENTS = "stripeEvents"
     REVIEWS = "reviews"
+    SIGNUP_LINKS = "signupLinks"
 
 
 class RoomType(BaseStrEnum):
@@ -504,6 +505,12 @@ class MessageRole(BaseStrEnum):
     STAFF = "staff"
 
 
+class MessageChannel(BaseStrEnum):
+    """Where a chat message came from or was delivered to, when not the website chat (`messages.channel`)."""
+
+    WHATSAPP = "whatsapp"
+
+
 class HotelTopic(BaseStrEnum):
     """Knowledge topics exposed via `get_hotel_info`."""
 
@@ -521,6 +528,7 @@ class PromptSection(BaseStrEnum):
     BOOKING = "booking"
     DINING = "dining"
     GUARDRAILS = "guardrails"
+    WHATSAPP = "whatsapp"
 
 
 class ReviewCategory(BaseStrEnum):
