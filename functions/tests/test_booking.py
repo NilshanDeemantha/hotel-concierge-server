@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from bookings import catalog, messages as booking_messages, service as booking_service, validation as booking_validation
+from bookings.constants import ROOM_NUMBER_IN_TEXT_RE
 from concierge.runtime.effects import ReplyEffects
 from concierge.tools import ToolContext, make_tools
 from core.errors import BookingError
@@ -95,6 +96,17 @@ def test_find_rooms_hides_taken_nights_and_prices_the_stay(world):
     assert {r["roomId"] for r in catalog.find_rooms(db, "2026-12-22", "2026-12-24")["freeRooms"]} == {"r2"}
     assert {r["roomId"] for r in catalog.find_rooms(db, "2026-12-23", "2026-12-24")["freeRooms"]} == {"r1", "r2"}
     assert [r["roomId"] for r in catalog.find_rooms(db, "2026-12-20", "2026-12-23", "standard room")["freeRooms"]] == ["r2"]
+
+
+def test_find_rooms_matches_a_room_number_or_name_and_refuses_an_unknown_one(world, capsys):
+    _, db = world
+    for wanted in ("Room 202", "202", "ocean breeze", "Deluxe Room", "deluxe"):
+        assert [r["roomId"] for r in catalog.find_rooms(db, "2026-12-20", "2026-12-23", wanted)["freeRooms"]] == ["r1"]
+    check = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", db_factory=lambda: db))}["check_availability"]
+    assert 'No room or room type is called "Penthouse"' in check("2026-12-20", "2026-12-23", "Penthouse")["error"]
+    assert "xenia check_availability: 2026-12-20..2026-12-23 type='Penthouse' guests=0" in capsys.readouterr().out
+    book(db)  # a known room that is taken is simply not free, not an error
+    assert catalog.find_rooms(db, "2026-12-21", "2026-12-22", "202")["freeRooms"] == []
 
 
 def test_find_rooms_checks_across_a_month_end(world):
@@ -245,6 +257,9 @@ def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(wo
     store, db = world
     full = "Room 202 from 20 to 23 December for 2 adults and no children: LKR 96,000 in total. Shall I book it?"
     assert booking_validation.read_back_problem(full, "202", "2026-12-20", "2026-12-23", 0) == ""
+    comma = "Shall I book the Ocean Breeze, room 202, for 2 adults and 1 child from 2026-12-20 to 2026-12-23 at 96,000 LKR?"
+    assert booking_validation.read_back_problem(comma, "202", "2026-12-20", "2026-12-23", 1) == ""
+    assert ROOM_NUMBER_IN_TEXT_RE.findall("room 202, then 85,600 LKR, 1,200,000 or 101.") == ["202", "101"]
     adults_only = "Room 202 for 2 adults, B&B, 20 to 23 December: LKR 96,000 in total. Shall I book it?"
     assert booking_validation.read_back_problem(adults_only, "202", "2026-12-20", "2026-12-23", 0) == ""
     assert booking_validation.read_back_problem(adults_only, "202", "2026-12-20", "2026-12-23", 1).startswith("Not yet")
@@ -262,6 +277,7 @@ def test_a_booking_needs_a_read_back_of_this_room_dates_party_and_total_first(wo
         create_booking = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "mq", db_factory=lambda: db))}["create_booking"]
         asked = create_booking("202", "2026-12-20", "2026-12-23", 2, 0, True)
     assert asked["reserved"] is False and asked["error"].startswith("Not yet: nothing was booked")
+    assert "never say it is taken or no longer available" in asked["error"]
     assert not [k for k in store.docs if k.startswith("bookings/")]
     assert "xenia tool refused: Not yet" in capsys.readouterr().out
 

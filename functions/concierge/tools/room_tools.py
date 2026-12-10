@@ -43,10 +43,12 @@ def build_room_tools(ctx: ToolContext) -> list:
         Args:
             check_in: arrival date, YYYY-MM-DD.
             check_out: departure date, YYYY-MM-DD, after check_in. The night of the departure date is not used.
-            room_type: optional room type name such as "Standard Room" or "Villa"; leave empty for all types.
+            room_type: optional room type, room name or room number such as "Standard Room", "Villa" or "001";
+                leave empty for all rooms.
             guests: optional total number of guests (adults + children); when given, only rooms with enough capacity
                 (`maxGuests >= guests`) are returned.
         """
+        print(f"xenia check_availability: {check_in}..{check_out} type={room_type!r} guests={guests!r}")
         return guarded(lambda: catalog.find_rooms(ctx.db(), check_in, check_out, room_type, guests))
 
     return [list_rooms, show_room_photos, check_availability]

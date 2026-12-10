@@ -21,9 +21,9 @@ def build_booking_tools(ctx: ToolContext) -> list:
         meal_plan: str = MealPlan.BB.value,
     ) -> dict:
         """Books one room for the guest. Call it as soon as the guest has said yes to the exact room, meal plan,
-        dates and total price: the room may be taken by then, and this call checks that. If it fails, tell the guest
-        exactly what it returned and offer other rooms. Never say a room is unavailable or a booking failed without
-        calling this.
+        dates and total price: the room may be taken by then, and this call checks that. If it says the room is taken,
+        tell the guest and offer other rooms; if it says "Not yet", only send the read-back again. Never say a room
+        is unavailable or a booking failed unless this call said so.
 
         Args:
             room: the room number from check_availability (for example "101").

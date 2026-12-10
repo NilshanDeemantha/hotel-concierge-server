@@ -19,13 +19,21 @@ def find_rooms(db, check_in: str, check_out: str, room_type: str = "", guests: i
     """Finds active rooms free across every night of the stay (optionally filtered by type and head count)."""
     nights = parse_stay(check_in, check_out)
     taken = availability_repo.fetch_taken_days(db, nights)
-    wanted_type = room_type.strip().lower()
+    words = set(room_type.lower().split())
+    # Every word must name the room: its type, name or number ("Standard Room", "standard", "Room 001", "001").
+    rooms = [
+        (room_id, data)
+        for room_id, data in rooms_repo.list_active_rooms(db)
+        if words <= set(f"{room_id} {data.get('type', '')} {data.get('name', '')} {data.get('number', '')}".lower().split())
+    ]
+    if not rooms and words:
+        raise BookingError(
+            f'No room or room type is called "{room_type.strip()}". Leave room_type empty to see every free room.'
+        )
     min_guests = guests if type(guests) is int and guests > 0 else 0
     free: list[dict] = []
 
-    for room_id, data in rooms_repo.list_active_rooms(db):
-        if wanted_type and data.get("type", "").lower() != wanted_type:
-            continue
+    for room_id, data in rooms:
         if min_guests and rooms_repo.room_max_guests(data) < min_guests:
             continue
         is_taken = any(

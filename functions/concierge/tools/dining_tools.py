@@ -87,9 +87,10 @@ def build_dining_tools(ctx: ToolContext) -> list:
             if (stay.get("adults") or 0) + (stay.get("children") or 0) > 1:
                 notes.append(
                     f"The stay is for {party}, but an order is one person's meal (one dish per course). Before asking "
-                    "the guest to confirm, ask once who this order is for and what the others will have; they may order "
-                    "for the others too, or say they will not. When they order for several people, check and place one "
-                    "order per person; never merge several people's dishes into one order or ask them to drop dishes."
+                    "the guest to confirm, ask once who this order is for and what the others will have, unless they "
+                    "already said; they may order for the others too, or say they will not. When they order for several "
+                    "people, check and place one order per person; never merge several people's dishes into one order or "
+                    "ask them to drop dishes."
                 )
 
             result: dict = {
