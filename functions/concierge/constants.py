@@ -17,16 +17,22 @@ TOOL_FAILURE_MESSAGE = "Something went wrong on our side. Please try again in a 
 CHECKIN_REMINDER_SCHEDULE = "0 7 * * *"
 CHECKIN_REMINDER_TIMEZONE = "Asia/Colombo"
 
+# Scheduled auto-archive of conversations 2 days after check-out (18:00 every day in Sri Lanka hotel time).
+ARCHIVE_CONVERSATIONS_SCHEDULE = "0 18 * * *"
+ARCHIVE_CONVERSATIONS_TIMEZONE = "Asia/Colombo"
+ARCHIVE_AFTER_CHECKOUT_DAYS = 2
+
 # Request limits and human-like Cloud Tasks dispatch delay window (seconds).
 # 1000 UTF-8 characters can occupy up to 4 bytes each, plus JSON envelope overhead.
 SEND_MESSAGE_MAX_BODY_BYTES = 4400
 MIN_DELAY_SECONDS = 2
 MAX_DELAY_SECONDS = 6
 
-# Escalation settings and hand-back reset fields.
+# Escalation settings and hand-back / unarchive reset fields.
 MAX_REASON_CHARS = 200
 DEFAULT_ESCALATION_REASON = "Xenia could not answer"
 HANDED_BACK = {"needsAdmin": False, "escalationReason": None, "escalatedAt": None}
+UNARCHIVED = {"archived": False, "archivedAt": None, "archivedReason": None}
 
 # Guest memory retention, caps, and privacy/authority filters.
 MAX_NOTES = 10

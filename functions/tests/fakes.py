@@ -80,8 +80,9 @@ class Query:
 
 
 class Collection(Query):
-    def document(self, id):
-        return Ref(self.store, f"{self.name}/{id}")
+    def document(self, id=None):
+        doc_id = id or f"auto-{len(self.store.docs) + 1}"
+        return Ref(self.store, f"{self.name}/{doc_id}")
 
 
 class Tx:

@@ -2,6 +2,7 @@
 
 from firebase_admin import firestore
 
+from concierge.constants import UNARCHIVED
 from core.config import CHAT_HISTORY_LIMIT, MAX_MESSAGE_CHARS
 from core.enums import Collection, MessageRole
 from core.errors import ChatError
@@ -29,10 +30,17 @@ def set_typing(conversation_ref, typing: bool) -> None:
 
 
 def add_user_message(uid: str, text: str) -> dict[str, str]:
-    """Saves a guest's message in their conversation and returns its messageId and conversationId."""
+    """Saves a guest's message in their conversation (reactivating if archived) and returns IDs."""
     db = firestore.client()
     conversation_ref = messages_repo.ensure_conversation_ref(db, uid)
-    message_id = messages_repo.append_message(db, conversation_ref, uid=uid, role=MessageRole.USER, content=text)
+    message_id = messages_repo.append_message(
+        db,
+        conversation_ref,
+        uid=uid,
+        role=MessageRole.USER,
+        content=text,
+        extra_conversation_fields=UNARCHIVED,
+    )
     return {"messageId": message_id, "conversationId": conversation_ref.id}
 
 

@@ -20,12 +20,14 @@ options.set_global_options(
 
 # Imports stay below set_global_options because Firebase decorators capture global options at definition time.
 from admin.endpoints import (  # noqa: E402
+    admin_archive_conversation,
     admin_hand_back,
     admin_save_room,
     admin_send_message,
     admin_set_availability,
 )
 from concierge.handlers.answer_message import answer  # noqa: E402
+from concierge.handlers.archive_conversations import archive_checked_out_conversations  # noqa: E402
 from concierge.handlers.checkin_reminder import send_checkin_day_reminders  # noqa: E402
 from concierge.handlers.send_message import send_message  # noqa: E402
 from health import health  # noqa: E402
@@ -42,9 +44,11 @@ __all__ = [
     "admin_set_availability",
     "admin_send_message",
     "admin_hand_back",
+    "admin_archive_conversation",
     "stripe_webhook",
     "expire_unpaid_bookings",
     "send_checkin_day_reminders",
+    "archive_checked_out_conversations",
     "send_checkout_day_reviews",
     "submit_review",
 ]

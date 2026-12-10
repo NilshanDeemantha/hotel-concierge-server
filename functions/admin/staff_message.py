@@ -2,6 +2,7 @@
 
 from firebase_admin import firestore
 
+from concierge.constants import UNARCHIVED
 from concierge.context import escalation
 from concierge.runtime import chat
 from core.enums import Collection, MessageRole
@@ -32,6 +33,6 @@ def send_staff_message(body: dict) -> dict:
         uid=snap.to_dict()["uid"],
         role=MessageRole.STAFF,
         content=text,
-        extra_conversation_fields=escalation.HANDED_BACK,
+        extra_conversation_fields={**escalation.HANDED_BACK, **UNARCHIVED},
     )
     return {"messageId": message_id}

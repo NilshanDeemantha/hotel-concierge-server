@@ -547,3 +547,10 @@ class ReviewMessageStatus(BaseStrEnum):
 
     PENDING = "pending"
     SUBMITTED = "submitted"
+
+
+class ArchiveReason(BaseStrEnum):
+    """Reason recorded when a guest conversation is archived."""
+
+    AUTO_CHECKOUT = "auto_checkout"
+    MANUAL = "manual"
