@@ -6,7 +6,7 @@ from string import Template
 
 from google.genai import types
 
-from concierge.constants import PROMPT_SECTIONS
+from concierge.constants import PROMPT_SECTIONS, WHATSAPP_PROMPT_SECTIONS
 from concierge.context import memory, stay
 from concierge.prompts import knowledge
 from concierge.runtime import chat
@@ -33,17 +33,18 @@ def _template_values() -> dict[str, str]:
     }
 
 
-def load_system_prompt() -> str:
-    """Reads and renders all ordered Markdown prompt sections into Xenia's base system prompt."""
+def load_system_prompt(sections: tuple[str, ...] = PROMPT_SECTIONS) -> str:
+    """Reads and renders the ordered Markdown prompt sections into Xenia's base system prompt."""
     values = _template_values()
     rendered_sections = [
         Template((SECTIONS_DIR / f"{section}.md").read_text(encoding="utf-8").strip()).substitute(values)
-        for section in PROMPT_SECTIONS
+        for section in sections
     ]
     return "\n\n".join(rendered_sections)
 
 
 SYSTEM_PROMPT = load_system_prompt()
+WHATSAPP_SYSTEM_PROMPT = load_system_prompt(WHATSAPP_PROMPT_SECTIONS)
 
 
 def load_conversation_rows(message: dict) -> list[dict]:
@@ -68,12 +69,17 @@ def build_model_history(rows: list[dict]) -> list[types.Content]:
     ]
 
 
-def build_system_instruction(uid: str, current_day: date, current_time: datetime | None = None) -> str:
-    """Combines the base system prompt, current Sri Lanka date & clock time, stay context, and guest memory."""
+def build_system_instruction(
+    uid: str,
+    current_day: date,
+    current_time: datetime | None = None,
+    whatsapp: bool = False,
+) -> str:
+    """Combines the base (or WhatsApp) system prompt, current Sri Lanka date & clock time, stay context, and guest memory."""
     now_clock = format_hotel_clock(current_time or hotel_now())
     context_sections = "\n".join(filter(None, [stay.context(uid), memory.context(uid)]))
     return (
-        f"{SYSTEM_PROMPT}\n"
+        f"{WHATSAPP_SYSTEM_PROMPT if whatsapp else SYSTEM_PROMPT}\n"
         f"Today is {current_day:%A} {current_day:%Y-%m-%d}, current time {now_clock} (Sri Lanka time).\n"
         f"{context_sections}"
     )

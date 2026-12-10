@@ -30,6 +30,23 @@ Setup (test mode first):
 4. Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 5. For live: use the live keys and a live-mode endpoint with its own signing secret.
 
+## WhatsApp booking channel
+
+Guests can message the hotel's WhatsApp number (+94 77 424 9582) to check rooms, prices, photos and amenities, and to book and pay. On WhatsApp Xenia has only the room and booking tools and a prompt section (`concierge/prompts/sections/whatsapp.md`) that declines anything else. The guest's account is their phone number: a Firebase Auth user with no email or password, and one conversation. Every WhatsApp message is saved in `messages` like a website message, with `channel: "whatsapp"`.
+
+- `whatsapp_webhook` checks Meta's `X-Hub-Signature-256` on the raw body, saves the message (the WhatsApp message id makes repeats a no-op) and queues Xenia's answer as for the website.
+- `whatsapp_send` runs on every new message and sends the conversation's unsent Xenia and staff messages to WhatsApp in order: text, or a **Pay now** / **Create login** button. The WhatsApp id, or the error, is stored on the message. It relies on `max_instances=1`.
+- After payment the chat closes: the guest gets a one-time **Create login** link (`signup?invite=...`, only its SHA-256 is stored in `signupLinks`, valid until the end of check-out day). Sign-up with it needs the WhatsApp number and adds an email and password to the same account, so the website shows the WhatsApp messages in the same conversation. Later WhatsApp messages get a fixed reply with a fresh link, or the login link once registered.
+
+Setup:
+
+1. In the Meta app (WhatsApp, API Setup) copy the **Phone number ID** (not the phone number), a permanent system-user access token, and the App secret (App settings, Basic).
+2. Make a verify token: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+3. Set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` with `firebase functions:secrets:set`, then deploy.
+4. In Meta, WhatsApp, Configuration, Webhook: Callback URL `https://asia-south1-thambili-bay-concierge.cloudfunctions.net/whatsapp_webhook`, the verify token from step 2, Verify and save, then subscribe to **messages**.
+
+Limits: WhatsApp refuses a reply more than 24 hours after the guest's last message (the error is stored on the message); staff replies are not sent to WhatsApp after the chat closes; a guest who already has a website login and books on WhatsApp gets a second account. Locally, the Cloud Tasks emulator returns task names the Admin SDK misreads, so `whatsapp_webhook` and `send_message` answer 500 after queueing; the task still runs.
+
 ## Menu items
 
 The dishes of the à la carte menu live in the `menuItems` collection: one document per dish with its meal, category, course, name,

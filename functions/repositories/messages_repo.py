@@ -78,22 +78,28 @@ def append_message(
     return message_ref.id
 
 
+def recent_snapshots(db, conversation_id: str, limit: int = CHAT_HISTORY_LIMIT) -> list:
+    """Returns the most recent message snapshots of a conversation, oldest first."""
+    found = (
+        db.collection(Collection.MESSAGES)
+        .where(filter=FieldFilter("conversationId", "==", conversation_id))
+        .order_by("createdAt", direction=firestore.Query.DESCENDING)
+        .limit(limit)
+        .get()
+    )
+    return list(reversed(found))
+
+
 def fetch_recent_messages(db, conversation_id: str, limit: int = CHAT_HISTORY_LIMIT) -> list[dict]:
     """Returns the most recent messages of a conversation in chronological (oldest-first) order."""
     try:
-        found = (
-            db.collection(Collection.MESSAGES)
-            .where(filter=FieldFilter("conversationId", "==", conversation_id))
-            .order_by("createdAt", direction=firestore.Query.DESCENDING)
-            .limit(limit)
-            .get()
-        )
+        found = recent_snapshots(db, conversation_id, limit)
     except Exception:
         print("recent_messages: query failed, is the index built?")
         return []
     return [
         {"role": snap.get("role"), "content": snap.get("content"), "images": snap.to_dict().get("images", [])}
-        for snap in reversed(found)
+        for snap in found
     ]
 
 

@@ -211,3 +211,19 @@ def test_the_prompt_covers_discounts_and_meal_plans():
     p = prompts.SYSTEM_PROMPT
     assert "Half Board" in p and "Full Board" in p and "Bed & Breakfast" in p
     assert "halfBoardTotalLKR" in p and "fullBoardTotalLKR" in p and "meal_plan" in p
+
+
+@patch("concierge.prompts.builder.chat.recent_messages", return_value=[])
+@patch("concierge.runtime.reply.GEMINI_API_KEY")
+@patch("concierge.runtime.reply.genai.Client")
+def test_whatsapp_messages_get_only_the_booking_tools_and_the_whatsapp_rules(client, key, history):
+    client().models.generate_content.return_value = MagicMock(text="Hi")
+    reply.generate_reply({**MESSAGE, "channel": "whatsapp"}, "m1", ReplyEffects())
+    config = client().models.generate_content.call_args.kwargs["config"]
+    assert [f.__name__ for f in config.tools] == [
+        "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
+        "send_payment_link", "remember_guest_note", "escalate_to_staff",
+    ]
+    assert "This chat is on WhatsApp" in config.system_instruction
+    assert "à la carte" not in config.system_instruction
+    assert "This chat is on WhatsApp" not in prompts.SYSTEM_PROMPT

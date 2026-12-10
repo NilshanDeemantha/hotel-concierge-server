@@ -1,7 +1,7 @@
 """Firebase Cloud Functions entry point.
 
 Every function listed in `__all__` is discovered and deployed by the Firebase CLI.
-Domain implementations live under `users/`, `concierge/`, `bookings/`, `dining/`, `payments/`, and `admin/`.
+Domain implementations live under `users/`, `concierge/`, `bookings/`, `dining/`, `payments/`, `admin/`, and `whatsapp/`.
 """
 
 import firebase_admin
@@ -34,6 +34,7 @@ from health import health  # noqa: E402
 from payments.webhook import expire_unpaid_bookings, stripe_webhook  # noqa: E402
 from reviews.handlers import send_checkout_day_reviews, submit_review  # noqa: E402
 from users.register import register  # noqa: E402
+from whatsapp.handlers import whatsapp_send, whatsapp_webhook  # noqa: E402
 
 __all__ = [
     "health",
@@ -51,4 +52,6 @@ __all__ = [
     "archive_checked_out_conversations",
     "send_checkout_day_reviews",
     "submit_review",
+    "whatsapp_webhook",
+    "whatsapp_send",
 ]
