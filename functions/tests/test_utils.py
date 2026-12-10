@@ -139,7 +139,7 @@ def test_config_and_domain_constants_stay_aligned_with_enums():
     assert tuple(dining_constants.SERVICES) == DiningService.values()
     assert tuple(dining_constants.MEAL_HOURS) == Meal.values()
     assert concierge_constants.HOTEL_TOPICS == HotelTopic.values()
-    assert concierge_constants.PROMPT_SECTIONS == PromptSection.values()
+    assert set(concierge_constants.PROMPT_SECTIONS + concierge_constants.WHATSAPP_PROMPT_SECTIONS) == set(PromptSection.values())
     assert set(payment_constants.PAID_WEBHOOK_EVENTS + payment_constants.FAILED_WEBHOOK_EVENTS) == set(
         StripeEventType.values()
     )

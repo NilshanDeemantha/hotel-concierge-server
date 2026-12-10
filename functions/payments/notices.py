@@ -9,6 +9,7 @@ from core.enums import BookingStatus, CancelReason, PaymentMessageStatus
 from core.errors import PaymentError
 from payments import checkout, config, policy
 from utils.formatting import format_lkr
+from whatsapp import guests as whatsapp_guests
 
 
 def _send_idempotent(booking: dict, doc_id: str, text: str, **extra) -> None:
@@ -63,6 +64,7 @@ def paid(booking: dict) -> None:
         f"Payment received, thank you. Your booking {booking['reference']} is now confirmed: "
         f"{room_label}, {booking['checkIn']} to {booking['checkOut']}.",
     )
+    whatsapp_guests.close_after_payment(booking)
 
 
 def cancelled(booking: dict, reason: str = CancelReason.PAYMENT_NOT_RECEIVED) -> None:

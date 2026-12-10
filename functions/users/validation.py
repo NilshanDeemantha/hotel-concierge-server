@@ -2,7 +2,14 @@
 
 from core.config import MAX_GUEST_NAME_CHARS
 from core.errors import SignupError
-from users.constants import EMAIL_RE, MAX_EMAIL_CHARS, MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS, PHONE_RE
+from users.constants import (
+    EMAIL_RE,
+    MAX_EMAIL_CHARS,
+    MAX_INVITE_CHARS,
+    MAX_PASSWORD_CHARS,
+    MIN_PASSWORD_CHARS,
+    PHONE_RE,
+)
 
 
 def validate_signup(data: object) -> dict[str, str]:
@@ -20,9 +27,14 @@ def validate_signup(data: object) -> dict[str, str]:
     phone = require_text("phone")
     email = require_text("email").lower()
     password = data.get("password", "")
+    invite = require_text("invite")
 
     if not 1 <= len(name) <= MAX_GUEST_NAME_CHARS:
         raise SignupError(400, f"Enter your name (up to {MAX_GUEST_NAME_CHARS} characters).")
+    if len(invite) > MAX_INVITE_CHARS:
+        raise SignupError(400, "This sign-up link is not valid.")
+    if invite and not phone:
+        raise SignupError(400, "Enter the WhatsApp number you booked with.")
     if phone and not PHONE_RE.fullmatch(phone):
         raise SignupError(400, "Enter a valid phone number, or leave it empty.")
     if len(email) > MAX_EMAIL_CHARS or not EMAIL_RE.fullmatch(email):
@@ -30,4 +42,4 @@ def validate_signup(data: object) -> dict[str, str]:
     if not isinstance(password, str) or not MIN_PASSWORD_CHARS <= len(password) <= MAX_PASSWORD_CHARS:
         raise SignupError(400, f"Use a password of {MIN_PASSWORD_CHARS} to {MAX_PASSWORD_CHARS} characters.")
 
-    return {"name": name, "phone": phone, "email": email, "password": password}
+    return {"name": name, "phone": phone, "email": email, "password": password, "invite": invite}
