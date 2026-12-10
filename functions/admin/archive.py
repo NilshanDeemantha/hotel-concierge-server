@@ -20,8 +20,11 @@ def set_archived(body: dict) -> dict:
         raise AdminError(400, "archived must be true or false.")
 
     ref = firestore.client().collection(Collection.CONVERSATIONS).document(conversation_id)
-    if not ref.get().exists:
+    snap = ref.get()
+    if not snap.exists:
         raise AdminError(404, "Conversation not found.")
+    if archived and (snap.to_dict() or {}).get("needsAdmin"):
+        raise AdminError(409, "Reply to the guest or hand the chat back to Xenia before archiving it.")
 
     update = archived_fields(ArchiveReason.MANUAL) if archived else UNARCHIVED
     ref.update(update)

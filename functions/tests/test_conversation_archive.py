@@ -95,18 +95,25 @@ def test_scheduler_handler_invokes_archive_checked_out_conversations():
 def test_manual_admin_archive_and_unarchive_and_validation(world):
     store, db = world
     with patch("admin.archive.firestore.client", return_value=db):
-        # Archiving an escalated thread marks it archived and clears escalation.
-        res = admin_archive.set_archived({"conversationId": "c3", "archived": True})
-        assert res == {"conversationId": "c3", "archived": True}
-        assert store.docs["conversations/c3"]["archived"] is True
-        assert store.docs["conversations/c3"]["archivedReason"] == "manual"
-        assert store.docs["conversations/c3"]["needsAdmin"] is False
+        # A thread waiting on staff cannot be archived; its open request stays untouched.
+        with pytest.raises(AdminError) as waiting:
+            admin_archive.set_archived({"conversationId": "c3", "archived": True})
+        assert waiting.value.status == 409
+        assert store.docs["conversations/c3"]["needsAdmin"] is True
+        assert store.docs["conversations/c3"]["escalationReason"] == "Lost bag"
+        assert store.docs["conversations/c3"].get("archived") is not True
+
+        # Archiving a thread that is not waiting marks it archived.
+        res = admin_archive.set_archived({"conversationId": "c1", "archived": True})
+        assert res == {"conversationId": "c1", "archived": True}
+        assert store.docs["conversations/c1"]["archived"] is True
+        assert store.docs["conversations/c1"]["archivedReason"] == "manual"
 
         # Unarchiving restores it to active.
-        res_un = admin_archive.set_archived({"conversationId": "c3", "archived": False})
-        assert res_un == {"conversationId": "c3", "archived": False}
-        assert store.docs["conversations/c3"]["archived"] is False
-        assert store.docs["conversations/c3"]["archivedReason"] is None
+        res_un = admin_archive.set_archived({"conversationId": "c1", "archived": False})
+        assert res_un == {"conversationId": "c1", "archived": False}
+        assert store.docs["conversations/c1"]["archived"] is False
+        assert store.docs["conversations/c1"]["archivedReason"] is None
 
         # Invalid inputs -> 400; missing conversation -> 404.
         for bad in ({"conversationId": ""}, {"conversationId": "a/b"}, {"conversationId": "c1", "archived": "yes"}):

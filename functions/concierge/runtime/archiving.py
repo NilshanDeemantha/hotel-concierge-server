@@ -5,19 +5,18 @@ from datetime import date, timedelta
 
 from firebase_admin import firestore
 
-from concierge.constants import ARCHIVE_AFTER_CHECKOUT_DAYS, HANDED_BACK, LIVE_BOOKING_STATUSES
+from concierge.constants import ARCHIVE_AFTER_CHECKOUT_DAYS, LIVE_BOOKING_STATUSES
 from core.enums import ArchiveReason, Collection
 from repositories import bookings_repo
 from utils.datetime_utils import hotel_today
 
 
 def archived_fields(reason: ArchiveReason | str) -> dict:
-    """Conversation update payload marking a thread archived and clearing any open escalation."""
+    """Conversation update payload marking a thread archived; an open escalation is never cleared here."""
     return {
         "archived": True,
         "archivedAt": firestore.SERVER_TIMESTAMP,
         "archivedReason": str(reason),
-        **HANDED_BACK,
     }
 
 
