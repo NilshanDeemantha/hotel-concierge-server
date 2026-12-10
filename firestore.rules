@@ -11,9 +11,9 @@ service cloud.firestore {
     //   (`conversations` or `messages`) or any other private collection.
     // - A signed-in admin (an account with the `admin` claim set to true) may read every conversation,
     //   every message, every guest profile in `users`, every room (active and inactive), all availability,
-    //   bookings, payments, menu items, dining requests and guest memory, for the staff dashboard.
+    //   bookings, payments, menu items, dining requests, guest memory and reviews, for the staff dashboard.
     // - Nobody else may read anything. Guests cannot read `users`, inactive `rooms`, `availability`, `bookings`,
-    //   `payments`, `menuItems`, `diningRequests` or `guestMemory`.
+    //   `payments`, `menuItems`, `diningRequests`, `guestMemory` or `reviews`.
     // Writing from a browser:
     // - Only an admin may create or update a room or availability, and only a valid one (see validRoom, validAvailability).
     // - Kitchen staff (admins or restaurant staff) may update `diningRequests` solely to advance status
@@ -123,6 +123,10 @@ service cloud.firestore {
     }
     // What a guest told Xenia (diet, arrival time...), written by the server; admins may read.
     match /guestMemory/{uid} {
+      allow read: if isAdmin();
+    }
+    // Guest check-out Google review submissions (`reviews/{bookingId}`), written by the server (`submit_review`); admins may read.
+    match /reviews/{id} {
       allow read: if isAdmin();
     }
     match /availability/{id} {

@@ -30,6 +30,7 @@ from concierge.handlers.checkin_reminder import send_checkin_day_reminders  # no
 from concierge.handlers.send_message import send_message  # noqa: E402
 from health import health  # noqa: E402
 from payments.webhook import expire_unpaid_bookings, stripe_webhook  # noqa: E402
+from reviews.handlers import send_checkout_day_reviews, submit_review  # noqa: E402
 from users.register import register  # noqa: E402
 
 __all__ = [
@@ -44,4 +45,6 @@ __all__ = [
     "stripe_webhook",
     "expire_unpaid_bookings",
     "send_checkin_day_reminders",
+    "send_checkout_day_reviews",
+    "submit_review",
 ]

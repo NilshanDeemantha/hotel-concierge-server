@@ -33,6 +33,10 @@ class ChatError(HttpError):
     """Authentication or message validation error on guest chat endpoints."""
 
 
+class ReviewError(HttpError):
+    """Authentication, ownership, validation, or duplicate error on review submission."""
+
+
 class BookingError(DomainError):
     """Room search, availability, booking, or cancellation refusal."""
 

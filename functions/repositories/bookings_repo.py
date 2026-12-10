@@ -42,9 +42,31 @@ def find_active_stay(db, uid: str, at: datetime) -> dict | None:
     return None
 
 
+def get_booking(db, booking_id: str) -> dict | None:
+    """Fetches a single booking document by ID, returning None if not found."""
+    if not booking_id:
+        return None
+    snap = db.collection(Collection.BOOKINGS).document(booking_id).get()
+    if not snap.exists:
+        return None
+    data = snap.to_dict() or {}
+    return {**data, "bookingId": data.get("bookingId") or snap.id}
+
+
 def list_confirmed_checkins_on(db, check_in_iso: str) -> list[dict]:
     """Returns confirmed bookings whose `checkIn` date equals `check_in_iso` (single-field query, no composite index)."""
     snaps = db.collection(Collection.BOOKINGS).where(filter=FieldFilter("checkIn", "==", check_in_iso)).stream()
+    found: list[dict] = []
+    for snap in snaps:
+        data = snap.to_dict() or {}
+        if data.get("status") == BookingStatus.CONFIRMED:
+            found.append({**data, "bookingId": data.get("bookingId") or snap.id})
+    return found
+
+
+def list_confirmed_checkouts_on(db, check_out_iso: str) -> list[dict]:
+    """Returns confirmed bookings whose `checkOut` date equals `check_out_iso` (single-field query, no composite index)."""
+    snaps = db.collection(Collection.BOOKINGS).where(filter=FieldFilter("checkOut", "==", check_out_iso)).stream()
     found: list[dict] = []
     for snap in snaps:
         data = snap.to_dict() or {}

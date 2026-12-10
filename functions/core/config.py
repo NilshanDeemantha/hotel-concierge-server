@@ -10,6 +10,7 @@ from core.enums import ROOM_TYPE_DEFAULT_AMENITIES, Amenity, RoomType
 REGION = "asia-south1"
 HOTEL_TIMEZONE = ZoneInfo("Asia/Colombo")
 SITE_URL = "https://thambili-bay-concierge.web.app"
+GOOGLE_REVIEW_URL = "https://maps.app.goo.gl/McR4TDuH7tShhK4u8"
 
 STORAGE_BUCKET = "thambili-bay-concierge.firebasestorage.app"
 STORAGE_OBJECT_BASE = f"https://firebasestorage.googleapis.com/v0/b/{STORAGE_BUCKET}/o/"
