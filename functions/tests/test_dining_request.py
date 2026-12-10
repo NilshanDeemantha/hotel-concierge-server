@@ -60,9 +60,13 @@ def refused(store, at=DURING, **over) -> str:
     return e.value.message
 
 
+def saved_for(store, message_id="m1") -> list[dict]:
+    return [doc for path, doc in store.docs.items() if path.startswith(f"diningRequests/{message_id}-dining-")]
+
+
 def test_a_request_saves_the_dishes_prep_schedule_the_guest_the_room_and_the_total(store):
     r = make(store)
-    saved = store.docs["diningRequests/m1-dining"]
+    [saved] = saved_for(store)
     assert saved["uid"] == "u1" and saved["guestName"] == "Amara Perera" and saved["conversationId"] == "c1"
     assert saved["roomId"] == "r1" and saved["roomNumber"] == "202" and saved["bookingId"] == "b1" and saved["bookingReference"] == "TB-AAAAAA"
     assert saved["meal"] == "dinner" and saved["service"] == "room" and saved["status"] == "requested"
@@ -174,14 +178,41 @@ def test_a_repeated_task_does_not_order_twice(store):
     assert sum(p.startswith("diningRequests/") for p in store.docs) == 1
 
 
+def test_each_order_placed_in_one_message_is_saved_and_confirmed_separately(store):
+    effects = ReplyEffects()
+    orders = [
+        (ORDER["dishes"], None),
+        (["Prawn cocktail", "Jaffna crab curry"], None),
+        (["Beef steak"], ["well done"]),
+        (["Beef steak"], None),  # same dish, different special request: still its own order
+    ]
+    store.docs["bookings/b1"] = {**STAY, "adults": 2, "children": 2}
+    with patch.object(dr, "now", return_value=DURING), patch.object(dr, "MAX_OPEN_PER_GUEST", 4):
+        t = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", effects=effects, db_factory=lambda: Db(store)))}
+        placed = [t["place_dining_request"]("dinner", dishes, "room", "20:00", True, notes) for dishes, notes in orders]
+        assert all(r["requested"] is True for r in placed)
+        assert len({r["reference"] for r in placed}) == 4 == len(effects.dining_made) == len(saved_for(store))
+        assert sorted(tuple(i["name"] for i in d["items"]) for d in saved_for(store)) == sorted(
+            [("Crab cakes", "Beef steak", "Soft drinks"), ("Prawn cocktail", "Jaffna crab curry"), ("Beef steak",), ("Beef steak",)]
+        )
+        # Retrying any one of them returns that same order, never another one.
+        again = t["place_dining_request"]("dinner", ["prawn cocktail", "jaffna crab curry"], "room", "8:00 pm", True)
+        assert again["alreadyRequested"] is True and again["reference"] == placed[1]["reference"] and len(saved_for(store)) == 4
+
+    with patch.object(dining_messages.chat, "save_notice") as save_notice:
+        for request in effects.dining_made:
+            dining_messages.send_confirmation({"conversationId": "c1", "uid": "u1"}, "m1", request)
+    assert len({call.args[2] for call in save_notice.call_args_list}) == 4
+
+
 def test_a_guest_cannot_have_more_than_three_requests_waiting(store):
     for i in range(3):
         make(store, message_id=f"m{i}")
     assert "several dining requests waiting" in refused(store, message_id="m9")
     # Preparing orders still count as active; once served, a slot frees up
-    store.docs["diningRequests/m0-dining"]["status"] = "preparing"
+    saved_for(store, "m0")[0]["status"] = "preparing"
     assert "several dining requests waiting" in refused(store, message_id="m9")
-    store.docs["diningRequests/m0-dining"]["status"] = "served"
+    saved_for(store, "m0")[0]["status"] = "served"
     assert make(store, message_id="m9")["status"] == "requested"
 
 
@@ -209,16 +240,16 @@ def test_guest_can_update_or_cancel_before_cutoff_and_is_blocked_after_cutoff_or
             dr.cancel_request(Db(store), uid="u1", reference=ref)
 
     # If kitchen already started preparing before cutoff: refused
-    store.docs["diningRequests/m1-dining"]["status"] = "preparing"
+    saved_for(store)[0]["status"] = "preparing"
     with patch.object(dr, "now", return_value=datetime(2026, 12, 21, 18, 30, tzinfo=HOTEL_TIMEZONE)):
         with pytest.raises(DiningError, match="already started preparing"):
             dr.cancel_request(Db(store), uid="u1", reference=ref)
 
     # Reset to requested before cutoff => cancel succeeds
-    store.docs["diningRequests/m1-dining"]["status"] = "requested"
+    saved_for(store)[0]["status"] = "requested"
     with patch.object(dr, "now", return_value=datetime(2026, 12, 21, 18, 30, tzinfo=HOTEL_TIMEZONE)):
         cancelled = dr.cancel_request(Db(store), uid="u1", reference=ref)
-    assert cancelled["status"] == "cancelled" and store.docs["diningRequests/m1-dining"]["status"] == "cancelled"
+    assert cancelled["status"] == "cancelled" and saved_for(store)[0]["status"] == "cancelled"
     assert "cancelled" in dining_messages.cancelled_text(cancelled)
 
 
@@ -233,7 +264,8 @@ def test_the_tools_check_place_update_and_cancel_dining_requests(store):
         assert "error" in t["place_dining_request"]("dinner", ORDER["dishes"], "", "20:00", True) and not effects.dining_made
         ok = t["place_dining_request"]("dinner", ORDER["dishes"], "room", "20:00", True)
         assert ok["requested"] is True and ok["totalLKR"] == 8200 and ok["prepStartAt"] == "7:25 pm" and len(effects.dining_made) == 1
-        t["place_dining_request"]("dinner", ORDER["dishes"], "room", "20:00", True)
+        repeat = t["place_dining_request"]("dinner", ORDER["dishes"], "room", "20:00", True)
+        assert repeat["alreadyRequested"] is True and "requested" not in repeat and repeat["reference"] == ok["reference"]
         assert len(effects.dining_made) == 1
         # Update and cancel via tools
         upd = t["update_dining_request"](ok["reference"], ["Beef steak"], "restaurant", "20:30", None, True)
@@ -269,7 +301,7 @@ def test_answer_sends_the_request_message_after_the_reply(firestore, reply_mod, 
 
 def test_special_requests_are_saved_with_their_dish_and_shown_in_the_guests_message(store):
     r = make(store, special_requests=["less spicy", "", "no ice"])
-    saved = store.docs["diningRequests/m1-dining"]["items"]
+    saved = saved_for(store)[0]["items"]
     assert {i["name"]: i["specialRequest"] for i in saved} == {"Crab cakes": "less spicy", "Beef steak": "", "Soft drinks": "no ice"}
     text = dining_messages.request_text(r)
     assert "Crab cakes (LKR 2,900, your request: less spicy)" in text and "Beef steak (LKR 4,800)" in text and "no ice" in text
@@ -277,9 +309,9 @@ def test_special_requests_are_saved_with_their_dish_and_shown_in_the_guests_mess
 
 def test_a_request_without_special_requests_has_empty_ones_and_a_bad_list_saves_nothing(store):
     make(store)
-    assert all(i["specialRequest"] == "" for i in store.docs["diningRequests/m1-dining"]["items"])
+    assert all(i["specialRequest"] == "" for i in saved_for(store)[0]["items"])
     assert "one special request for each dish" in refused(store, message_id="m2", special_requests=["only one"])
-    assert "diningRequests/m2-dining" not in store.docs
+    assert not saved_for(store, "m2")
 
 
 def test_the_tools_pass_special_requests_through_and_keep_them_out_of_the_prompt_rules(store):
@@ -302,6 +334,8 @@ def test_check_dining_order_flags_multi_guest_stays_and_leaves_solo_stays_quiet(
         check = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", db_factory=lambda: Db(store)))}["check_dining_order"]
         group = check("dinner", ORDER["dishes"])
         assert group["guests"] == "2 adults and 1 child" and "ask once who this order is for" in group["note"]
+        assert "place one order per person; never merge" in group["note"]
+        assert "place one order per person: never merge" in prompts.SYSTEM_PROMPT
 
         store.docs["bookings/b1"] = {**STAY, "adults": 1, "children": 0}
         solo = check("dinner", ORDER["dishes"])
