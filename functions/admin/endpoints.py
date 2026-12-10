@@ -2,7 +2,7 @@
 
 from firebase_functions import https_fn
 
-from admin import availability, hand_back, rooms, staff_message
+from admin import archive, availability, hand_back, rooms, staff_message
 from admin.guard import run
 from core.config import POST_ONLY_CORS
 
@@ -25,3 +25,8 @@ def admin_send_message(req: https_fn.Request) -> https_fn.Response:
 @https_fn.on_request(cors=POST_ONLY_CORS)
 def admin_hand_back(req: https_fn.Request) -> https_fn.Response:
     return run(req, hand_back.hand_back)
+
+
+@https_fn.on_request(cors=POST_ONLY_CORS)
+def admin_archive_conversation(req: https_fn.Request) -> https_fn.Response:
+    return run(req, archive.set_archived)

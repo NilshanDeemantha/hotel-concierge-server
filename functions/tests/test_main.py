@@ -28,6 +28,7 @@ ADMIN_FUNCTIONS = {
     "admin_set_availability": "admin.availability.set_availability",
     "admin_send_message": "admin.staff_message.send_staff_message",
     "admin_hand_back": "admin.hand_back.hand_back",
+    "admin_archive_conversation": "admin.archive.set_archived",
 }
 
 
