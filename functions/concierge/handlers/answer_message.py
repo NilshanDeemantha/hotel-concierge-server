@@ -7,9 +7,9 @@ from firebase_admin import firestore, functions
 from firebase_functions import options, tasks_fn
 
 from bookings import messages as booking_messages
-from concierge.constants import MAX_DELAY_SECONDS, MIN_DELAY_SECONDS
+from concierge.constants import MAX_DELAY_SECONDS, MIN_DELAY_SECONDS, VOICE_NOT_UNDERSTOOD
 from concierge.context import escalation
-from concierge.runtime import chat, reply
+from concierge.runtime import chat, reply, voice
 from concierge.runtime.effects import ReplyEffects
 from core.config import REGION
 from core.enums import Collection
@@ -69,8 +69,17 @@ def answer(req: tasks_fn.CallableRequest) -> None:
     message = db.collection(Collection.MESSAGES).document(message_id).get().to_dict()
     if not message or db.collection(Collection.MESSAGES).document(chat.reply_id(message_id)).get().exists:
         return  # Message deleted or already answered.
+    if message.get("voice") and "transcript" not in message["voice"]:
+        try:
+            message = voice.transcribe(message_id, message)  # Before the staff check, so staff can read it too.
+        except Exception:
+            print("answer_message: the voice transcription failed")
+            traceback.print_exc()
     if escalation.is_waiting(db, message["conversationId"]):
         return  # Staff owns the conversation until they reply or hand it back.
+    if message.get("voice") and not message["voice"].get("transcript"):
+        chat.save_reply(message, message_id, VOICE_NOT_UNDERSTOOD)  # Silence, noise, or the transcription failed.
+        return
 
     chat.set_typing(db.collection(Collection.CONVERSATIONS).document(message["conversationId"]), True)
     effects = ReplyEffects()

@@ -5,14 +5,15 @@ import hmac
 
 from google.api_core.exceptions import AlreadyExists
 
-from concierge.constants import UNARCHIVED
+from concierge.constants import UNARCHIVED, VOICE_PLACEHOLDER
 from concierge.handlers.answer_message import enqueue_answer
-from core.config import MAX_MESSAGE_CHARS
-from core.enums import MessageChannel, MessageRole
+from concierge.runtime import voice
+from core.config import MAX_MESSAGE_CHARS, MAX_VOICE_BYTES
+from core.enums import Collection, MessageChannel, MessageRole
 from repositories import messages_repo
 from utils.rate_limit import SlidingWindowRateLimiter
 from utils.text_utils import stable_sha1_id
-from whatsapp import guests
+from whatsapp import client, guests
 from whatsapp.constants import (
     INVITE_AGAIN_TEXT,
     LOGIN_TEXT,
@@ -21,6 +22,7 @@ from whatsapp.constants import (
     NON_TEXT_CONTENT,
     RATE_WINDOW_SECONDS,
     TEXT_ONLY_REPLY,
+    VOICE_TOO_LONG_REPLY,
 )
 
 # In-memory sliding window is acceptable while Cloud Functions max_instances=1.
@@ -58,7 +60,8 @@ def handle_payload(db, payload: dict, phone_number_id: str) -> None:
 
 
 def receive(db, message: dict, profile_name: str) -> None:
-    """Saves one guest message, then queues Xenia, or answers with a fixed reply when the chat is closed."""
+    """Saves one guest message (a voice note's audio goes to Storage first), then queues Xenia, or answers with a
+    fixed reply when the chat is closed or the message is something Xenia cannot read."""
     wa_id = str(message.get("from") or "")
     if not wa_id.isdigit() or not message.get("id"):
         return
@@ -72,16 +75,24 @@ def receive(db, message: dict, profile_name: str) -> None:
     kind = message.get("type") or "unknown"
     text = ((message.get("text") or {}).get("body") or "").strip()[:MAX_MESSAGE_CHARS] if kind == "text" else ""
     doc_id = message_doc_id(message["id"])
+    voice_note, too_long = None, False
+    media_id = (message.get("audio") or {}).get("id")  # Voice notes and other audio files.
+    if media_id and not db.collection(Collection.MESSAGES).document(doc_id).get().exists:
+        try:
+            voice_note = voice.save(guest["uid"], *client.download_media(media_id, MAX_VOICE_BYTES))
+        except client.MediaTooLarge:
+            too_long = True
+    fields = {"channel": MessageChannel.WHATSAPP.value, "whatsapp": {"id": message["id"]}}
     try:
         messages_repo.append_message(
             db,
             guest["conversation_ref"],
             uid=guest["uid"],
             role=MessageRole.USER,
-            content=text or NON_TEXT_CONTENT.format(kind=kind),
+            content=text or (VOICE_PLACEHOLDER if voice_note else NON_TEXT_CONTENT.format(kind=kind)),
             doc_id=doc_id,
             create_only=True,
-            extra_message_fields={"channel": MessageChannel.WHATSAPP.value, "whatsapp": {"id": message["id"]}},
+            extra_message_fields={**fields, "voice": voice_note} if voice_note else fields,
             extra_conversation_fields=UNARCHIVED,
         )
     except AlreadyExists:
@@ -92,7 +103,9 @@ def receive(db, message: dict, profile_name: str) -> None:
             guests.save_reply(guest, doc_id, LOGIN_TEXT)
         else:
             guests.save_reply(guest, doc_id, INVITE_AGAIN_TEXT, signup_invite=True)
-    elif not text:
+    elif too_long:
+        guests.save_reply(guest, doc_id, VOICE_TOO_LONG_REPLY)
+    elif not (text or voice_note):
         guests.save_reply(guest, doc_id, TEXT_ONLY_REPLY)
     else:
         enqueue_answer(doc_id)

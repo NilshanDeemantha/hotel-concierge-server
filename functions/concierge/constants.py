@@ -13,6 +13,15 @@ FALLBACK = "Sorry, I couldn't answer just now. Please try again in a moment."
 BOOKED_FALLBACK = "Your room is reserved. The details and the payment link follow."
 TOOL_FAILURE_MESSAGE = "Something went wrong on our side. Please try again in a moment."
 
+# Voice notes: the same model transcribes the audio, then Xenia answers the transcript like typed text.
+VOICE_PLACEHOLDER = "[voice message]"
+TRANSCRIPT_MAX_OUTPUT_TOKENS = 1024
+TRANSCRIBE_PROMPT = (
+    "Transcribe this voice message word for word, in the language it is spoken. Write only the spoken words: "
+    "no labels, notes, translation or answer. If there is no clear speech, write nothing."
+)
+VOICE_NOT_UNDERSTOOD = "Sorry, I couldn't make out that voice message. Please try again or type your message."
+
 # Scheduled check-in day reminder (07:00 every morning in Sri Lanka hotel time).
 CHECKIN_REMINDER_SCHEDULE = "0 7 * * *"
 CHECKIN_REMINDER_TIMEZONE = "Asia/Colombo"
