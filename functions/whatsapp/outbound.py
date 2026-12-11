@@ -37,7 +37,7 @@ def _button(body: str, label: str, url: str) -> list[dict]:
 
 
 def payloads(message: dict, invite_url: str | None = None) -> list[dict]:
-    """Turns one chat message into Cloud API messages: a Pay now or Create login button, or text then photos."""
+    """Turns one chat message into Cloud API messages: a Pay now or Create login button, or text then photos or a PDF."""
     body = (message.get("content") or "").replace("**", "*")  # WhatsApp bold is a single asterisk.
     if invite_url:
         return _button(body, INVITE_BUTTON, invite_url)
@@ -45,7 +45,11 @@ def payloads(message: dict, invite_url: str | None = None) -> list[dict]:
     if payment.get("url"):
         return _button(body, PAY_BUTTON, payment["url"])
     photos = [{"type": "image", "image": {"link": url}} for url in message.get("images") or []]
-    return ([_text(body)] if body else []) + photos
+    document = message.get("document") or {}
+    files = [
+        {"type": "document", "document": {"link": document["url"], "filename": document.get("name", "")}}
+    ] if document.get("url") else []
+    return ([_text(body)] if body else []) + photos + files
 
 
 def should_send(message: dict, whatsapp: dict) -> bool:

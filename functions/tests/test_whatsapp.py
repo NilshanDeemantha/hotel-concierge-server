@@ -227,6 +227,11 @@ def test_payloads_turn_links_into_buttons_and_send_photos_after_the_text():
     assert pay[0]["interactive"]["action"]["parameters"] == {"display_text": "Pay now", "url": "https://checkout.stripe.com/c/pay/1"}
     invite = outbound.payloads({"content": "Create your login."}, "https://site/signup?invite=t")
     assert invite[0]["interactive"]["action"]["parameters"]["display_text"] == "Create login"
+    menu = outbound.payloads({"content": "Here is our menu.", "document": {"url": "https://x/menu.pdf", "name": "Menu.pdf"}})
+    assert menu == [
+        {"type": "text", "text": {"body": "Here is our menu."}},
+        {"type": "document", "document": {"link": "https://x/menu.pdf", "filename": "Menu.pdf"}},
+    ]
     long = outbound.payloads({"content": "x" * 1100, "payment": {"url": "https://pay"}})
     assert long[0]["type"] == "text" and long[1]["interactive"]["body"]["text"] == "Tap the button below."
 
