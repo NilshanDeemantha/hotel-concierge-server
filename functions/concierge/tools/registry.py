@@ -8,8 +8,10 @@ from concierge.tools.hotel_tools import get_hotel_info
 from concierge.tools.room_tools import build_room_tools
 
 
-# WhatsApp only books rooms: no dining, and no cancelling (the chat closes once a booking is paid).
+# WhatsApp books rooms and shows the menu (to help pick a meal plan): no dining orders, and no cancelling
+# (the chat closes once a booking is paid).
 WHATSAPP_BOOKING_TOOLS = ("create_booking", "send_payment_link")
+WHATSAPP_DINING_TOOLS = ("send_menu", "list_menu_dishes")
 
 
 def make_tools(ctx: ToolContext, booking_only: bool = False) -> list:
@@ -19,6 +21,7 @@ def make_tools(ctx: ToolContext, booking_only: bool = False) -> list:
             get_hotel_info,
             *build_room_tools(ctx),
             *(tool for tool in build_booking_tools(ctx) if tool.__name__ in WHATSAPP_BOOKING_TOOLS),
+            *(tool for tool in build_dining_tools(ctx) if tool.__name__ in WHATSAPP_DINING_TOOLS),
             *build_guest_tools(ctx),
         ]
     return [
