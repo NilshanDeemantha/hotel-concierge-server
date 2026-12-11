@@ -29,8 +29,8 @@ def set_typing(conversation_ref, typing: bool) -> None:
     conversation_ref.update({"typing": typing})
 
 
-def add_user_message(uid: str, text: str) -> dict[str, str]:
-    """Saves a guest's message in their conversation (reactivating if archived) and returns IDs."""
+def add_user_message(uid: str, text: str, voice: dict | None = None) -> dict[str, str]:
+    """Saves a guest's message (and its voice note, if any) in their conversation, reactivating it if archived."""
     db = firestore.client()
     conversation_ref = messages_repo.ensure_conversation_ref(db, uid)
     message_id = messages_repo.append_message(
@@ -39,6 +39,7 @@ def add_user_message(uid: str, text: str) -> dict[str, str]:
         uid=uid,
         role=MessageRole.USER,
         content=text,
+        extra_message_fields={"voice": voice} if voice else None,
         extra_conversation_fields=UNARCHIVED,
     )
     return {"messageId": message_id, "conversationId": conversation_ref.id}

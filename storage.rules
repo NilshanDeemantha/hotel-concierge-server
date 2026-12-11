@@ -10,5 +10,15 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*') && request.resource.size < 5 * 1024 * 1024;
       allow delete: if request.auth != null && request.auth.token.get('admin', false) == true;
     }
+    // Guest voice notes: a signed-in guest may upload only into their own folder, only audio of at most 5 MB
+    // (MAX_VOICE_BYTES on the server), and never change or delete it. The guest and admins may play them.
+    // WhatsApp voice notes are written here by the server.
+    match /voice/{uid}/{file} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || request.auth.token.get('admin', false) == true);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('admin', false) != true && request.auth.token.get('restaurant', false) != true
+        && request.resource.contentType.matches('audio/.*') && request.resource.size <= 5 * 1024 * 1024;
+    }
   }
 }

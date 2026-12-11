@@ -19,7 +19,8 @@ from whatsapp.config import (
 from whatsapp.constants import WEBHOOK_MAX_BODY_BYTES
 
 
-@https_fn.on_request(secrets=[WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_PHONE_NUMBER_ID])
+# The access token downloads guest voice notes from Meta.
+@https_fn.on_request(secrets=[WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN])
 def whatsapp_webhook(req: https_fn.Request) -> https_fn.Response:
     """GET: Meta's one-time webhook verification. POST: signed guest messages and delivery statuses."""
     if req.method == "GET":

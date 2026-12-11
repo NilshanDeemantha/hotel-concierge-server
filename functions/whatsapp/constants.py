@@ -26,7 +26,8 @@ MAX_MESSAGES_TOTAL = 600
 
 DEFAULT_GUEST_NAME = "WhatsApp guest"
 NON_TEXT_CONTENT = "[{kind} message]"
-TEXT_ONLY_REPLY = "Sorry, I can only read text messages here. Please type your question."
+TEXT_ONLY_REPLY = "Sorry, I can only read text and voice messages here. Please type or record your question."
+VOICE_TOO_LONG_REPLY = "Sorry, that voice message is too long for me. Please send a shorter one or type your question."
 INVITE_TEXT = (
     "To chat with us during your stay (dining, requests and anything else), create your login on our website "
     "with the button below. Use this WhatsApp number when it asks for your phone. This WhatsApp chat was for "
