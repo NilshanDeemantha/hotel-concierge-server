@@ -222,8 +222,8 @@ def test_whatsapp_messages_get_only_the_booking_tools_and_the_whatsapp_rules(cli
     config = client().models.generate_content.call_args.kwargs["config"]
     assert [f.__name__ for f in config.tools] == [
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-        "send_payment_link", "remember_guest_note", "escalate_to_staff",
+        "send_payment_link", "send_menu", "list_menu_dishes", "remember_guest_note", "escalate_to_staff",
     ]
     assert "This chat is on WhatsApp" in config.system_instruction
-    assert "à la carte" not in config.system_instruction
+    assert "place_dining_request" not in config.system_instruction
     assert "This chat is on WhatsApp" not in prompts.SYSTEM_PROMPT

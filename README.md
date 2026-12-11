@@ -32,7 +32,7 @@ Setup (test mode first):
 
 ## WhatsApp booking channel
 
-Guests can message the hotel's WhatsApp number (+94 71 774 9582) to check rooms, prices, photos and amenities, and to book and pay. On WhatsApp Xenia has only the room and booking tools and a prompt section (`concierge/prompts/sections/whatsapp.md`) that declines anything else. The guest's account is their phone number: a Firebase Auth user with no email or password, and one conversation. Every WhatsApp message is saved in `messages` like a website message, with `channel: "whatsapp"`.
+Guests can message the hotel's WhatsApp number (+94 71 774 9582) to check rooms, prices, photos and amenities, and to book and pay. On WhatsApp Xenia has only the room and booking tools, plus the menu (`send_menu`, `list_menu_dishes`, sent as a PDF document) so guests can pick a meal plan before booking, but no dining orders, and a prompt section (`concierge/prompts/sections/whatsapp.md`) that declines anything else. The guest's account is their phone number: a Firebase Auth user with no email or password, and one conversation. Every WhatsApp message is saved in `messages` like a website message, with `channel: "whatsapp"`.
 
 - `whatsapp_webhook` checks Meta's `X-Hub-Signature-256` on the raw body, saves the message (the WhatsApp message id makes repeats a no-op) and queues Xenia's answer as for the website.
 - `whatsapp_send` runs on every new message and sends the conversation's unsent Xenia and staff messages to WhatsApp in order: text, or a **Pay now** / **Create login** button. The WhatsApp id, or the error, is stored on the message. It relies on `max_instances=1`.

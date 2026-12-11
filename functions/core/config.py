@@ -17,6 +17,8 @@ STORAGE_BUCKET = "thambili-bay-concierge.firebasestorage.app"
 STORAGE_OBJECT_BASE = f"https://firebasestorage.googleapis.com/v0/b/{STORAGE_BUCKET}/o/"
 ROOM_PHOTO_URL_PREFIX = f"{STORAGE_OBJECT_BASE}rooms%2F"
 MENU_FILE_URL_PREFIX = f"{STORAGE_OBJECT_BASE}menus%2F"
+# Guest voice notes (voice/<uid>/<file>); storage.rules enforces the same size cap.
+MAX_VOICE_BYTES = 5 * 1024 * 1024
 
 # Browsers may call the API only from the site itself or local development.
 ALLOWED_ORIGINS = [
