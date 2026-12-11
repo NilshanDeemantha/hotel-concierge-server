@@ -143,6 +143,20 @@ separate message with the menu PDF (`document: {url, name}`) and a short text wi
 of each meal (`functions/messages/menu.py`). The PDF is in Storage under `menus/`, uploaded by staff; the link and the
 times are in `menu.py` (placeholders: set the real ones). Xenia cannot take food orders: she points guests to reception.
 
+## Spa menu
+
+When a guest asks about the spa, its treatments or prices (on the website or WhatsApp), Xenia calls `send_spa_menu`; the
+server then saves a separate message with the spa menu PDF and its opening hours (`functions/spa/`). Xenia does not know
+the treatment prices and cannot book treatments: guests book them at reception. The link and the hours are in
+`spa/constants.py`. Upload the PDF to Storage with the download token that link uses:
+
+```bash
+gcloud storage cp thambili-bay-spa-menu.pdf gs://thambili-bay-concierge.firebasestorage.app/menus/thambili-bay-spa-menu.pdf \
+  --content-type=application/pdf --custom-metadata=firebaseStorageDownloadTokens=5a4f5479-e0e1-49e1-902f-a4c071ac8b83
+```
+
+A new PDF uploaded the same way keeps the same link.
+
 ## Endpoints
 
 Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`

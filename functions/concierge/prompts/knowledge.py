@@ -4,6 +4,7 @@ from typing import Literal
 
 from core.enums import HotelTopic, RoomType
 from payments import policy
+from spa.constants import SPA_HOURS
 
 # Explicit Literal kept for google-genai JSON schema introspection on `get_hotel_info`.
 Topic = Literal[
@@ -42,7 +43,11 @@ HOTEL = {
             "Full Board (2 extra meals per night) when reserving a room. Lunch and dinner are served by the sea, and "
             "the à la carte menu is available as a PDF: use send_menu."
         ),
-        "spa": "Massages and herbal treatments in a tranquil coastal spa pavilion.",
+        "spa": (
+            "Massages, Ayurvedic treatments, body scrubs and facials in a tranquil coastal spa pavilion, open "
+            f"{SPA_HOURS}. Guests book treatments at reception. The spa menu, with every treatment and its price, "
+            "is a PDF: use send_spa_menu."
+        ),
         "pool": "A pool among the palms with loungers and shade, a few steps from the sand.",
         "boat_rides": "Morning and sunset rides along the coast, leaving from the bay in front of the hotel.",
         "whale_watching": "Early trips out to sea in season, with a chance to see whales and dolphins.",

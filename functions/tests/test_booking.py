@@ -235,7 +235,7 @@ def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
             "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
             "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
             "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
-            "remember_guest_note", "escalate_to_staff",
+            "send_spa_menu", "remember_guest_note", "escalate_to_staff",
         }
         assert "error" in tools_map["create_booking"]("r1", "2026-12-20", "2026-12-23", 2, 1, False) and not effects.booked
         assert "error" in tools_map["check_availability"]("2026-12-23", "2026-12-20")
