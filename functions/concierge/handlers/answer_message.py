@@ -15,6 +15,7 @@ from core.config import REGION
 from core.enums import Collection
 from dining import menu as dining_menu, messages as dining_messages
 from payments import config as pay_config, notices as payment_notices
+from spa import menu as spa_menu
 
 
 def enqueue_answer(message_id: str) -> None:
@@ -27,7 +28,7 @@ def enqueue_answer(message_id: str) -> None:
 
 
 def _dispatch_follow_up_notices(db, message: dict, message_id: str, effects: ReplyEffects) -> None:
-    """Sends exact server-written follow-up messages (confirmations, payment links, menu PDF, refunds)."""
+    """Sends exact server-written follow-up messages (confirmations, payment links, menu and spa PDFs, refunds)."""
     for booking in effects.booked:
         chat.save_reply(
             message,
@@ -42,6 +43,9 @@ def _dispatch_follow_up_notices(db, message: dict, message_id: str, effects: Rep
 
     for meal in effects.menus:
         dining_menu.send(message, message_id, meal)
+
+    if effects.spa_menu:
+        spa_menu.send(message, message_id)
 
     for request in effects.dining_made:
         dining_messages.send_confirmation(message, message_id, request)

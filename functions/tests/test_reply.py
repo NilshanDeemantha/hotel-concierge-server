@@ -28,7 +28,7 @@ def test_generate_reply_gives_the_model_the_fourteen_tools(client, key, history)
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
         "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
         "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
-        "remember_guest_note", "escalate_to_staff",
+        "send_spa_menu", "remember_guest_note", "escalate_to_staff",
     ]
     assert "Today is" in config.system_instruction
 
@@ -222,7 +222,7 @@ def test_whatsapp_messages_get_only_the_booking_tools_and_the_whatsapp_rules(cli
     config = client().models.generate_content.call_args.kwargs["config"]
     assert [f.__name__ for f in config.tools] == [
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-        "send_payment_link", "send_menu", "list_menu_dishes", "remember_guest_note", "escalate_to_staff",
+        "send_payment_link", "send_menu", "list_menu_dishes", "send_spa_menu", "remember_guest_note", "escalate_to_staff",
     ]
     assert "This chat is on WhatsApp" in config.system_instruction
     assert "place_dining_request" not in config.system_instruction
