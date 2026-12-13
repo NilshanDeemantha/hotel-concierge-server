@@ -11,7 +11,7 @@ Dependencies flow strictly downward from entry points to pure foundation layers.
 ```
 Layer 4  functions/main.py            Firebase CLI entry point exporting all deployed Cloud Functions
          functions/health.py          GET /health endpoint
-Layer 3  Domain packages              users/ · admin/ · bookings/ · dining/ · spa/ · payments/ · concierge/ · whatsapp/
+Layer 3  Domain packages              users/ · admin/ · bookings/ · dining/ · spa/ · payments/ · concierge/ · whatsapp/ · mail/
 Layer 2  functions/repositories/      Firestore collection queries, transactions, and atomic batch writers
 Layer 1  functions/utils/             Pure framework-independent utilities (datetime, text, formatting, rate_limit)
 Layer 0  functions/core/              Shared configuration, StrEnums, unified error hierarchy, and HTTP/auth helpers
@@ -31,9 +31,10 @@ Layer 0  functions/core/              Shared configuration, StrEnums, unified er
 | `bookings/` | Room discovery & reservation domain: `constants.py` (stay limits & photo caps), `validation.py` (stay rules), `catalog.py` (room list, free-room search, unseen photos), `service.py` (transactional `book_room`), and `messages.py` (deterministic confirmation text). |
 | `dining/` | À la carte dining domain: `constants.py` (menu PDF metadata, enum-derived meal/course/service maps & limits), `menu.py` (PDF & meal hours), `validation.py` (fuzzy dish matching & one-per-course rules), `service.py` (in-stay check & idempotent request creation), and `messages.py`. |
 | `spa/` | Spa menu: `constants.py` (spa menu PDF link & opening hours) and `menu.py` (the idempotent PDF message). |
-| `payments/` | One-time Stripe Checkout domain: `constants.py` (Stripe windows, webhook event groups, refund tiers & policy text), `config.py`, `policy.py`, `checkout.py`, `transactions.py` (atomic confirm/cancel Firestore transactions), `lifecycle.py` (paid/late-refund/overdue sweep), `refunds.py`, `notices.py`, and `webhook.py`. |
+| `payments/` | One-time Stripe Checkout domain: `constants.py` (Stripe windows, webhook event groups, refund tiers & policy text), `config.py`, `policy.py`, `checkout.py`, `transactions.py` (atomic confirm/cancel Firestore transactions), `lifecycle.py` (paid/late-refund/overdue sweep), `refunds.py`, `notices.py`, `receipt.py` (confirmation email with Stripe's receipt PDF), and `webhook.py`. |
 | `concierge/` | Xenia AI concierge & guest chat, cleanly split by AI concern: `constants.py` (model config, delays, reminder schedule, regexes, enum tuples), `prompts/` (`sections/*.md` Markdown prompt templates, `checkin_reminder.md`, `knowledge.py` static hotel facts, `builder.py`), `context/` (`stay.py`, `memory.py`, `escalation.py`), `tools/` (`guarded.py`, `hotel_tools.py`, `room_tools.py`, `booking_tools.py`, `dining_tools.py`, `spa_tools.py`, `guest_tools.py`, `registry.py`), `runtime/` (`effects.py`, `chat.py`, `reply.py`, `reminders.py`), and `handlers/` (`send_message.py`, `answer_message.py`, `checkin_reminder.py`). |
 | `whatsapp/` | WhatsApp Cloud API booking channel: `constants.py`, `config.py` (secrets), `client.py` (Graph send), `inbound.py` (signature check, rate limit, save the guest's message, queue Xenia), `guests.py` (phone-number account and conversation, close after payment), `outbound.py` (sends new Xenia/staff messages as text or a CTA button, in order), and `handlers.py` (`whatsapp_webhook`, `whatsapp_send` Firestore trigger). One-time sign-up links live in `users/signup_links.py`. |
+| `mail/` | Transactional guest email over SMTP (Brevo free plan by default): `config.py` (host, secrets) and `sender.py` (one plain-text email with attachments; skipped when not configured). |
 
 ---
 
