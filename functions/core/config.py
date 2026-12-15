@@ -7,6 +7,7 @@ from firebase_functions import options
 
 from core.enums import ROOM_TYPE_DEFAULT_AMENITIES, Amenity, RoomType
 
+HOTEL_NAME = "Thambili Bay Hotel"
 REGION = "asia-south1"
 HOTEL_TIMEZONE = ZoneInfo("Asia/Colombo")
 SITE_URL = "https://thambili-bay-concierge.web.app"

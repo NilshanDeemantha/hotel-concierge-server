@@ -8,6 +8,7 @@ from firebase_functions import https_fn, options, scheduler_fn
 
 from core.enums import CancelReason, Collection, StripeEventType
 from core.http import check_post_request, json_response
+from mail import config as mail_config
 from payments import config, lifecycle
 from payments.constants import (
     EXPIRE_SCHEDULE,
@@ -51,7 +52,7 @@ def handle_event(db, event: dict) -> str:
     return outcome
 
 
-@https_fn.on_request(secrets=[config.STRIPE_SECRET_KEY, config.STRIPE_WEBHOOK_SECRET])
+@https_fn.on_request(secrets=[config.STRIPE_SECRET_KEY, config.STRIPE_WEBHOOK_SECRET, *mail_config.SECRETS])
 def stripe_webhook(req: https_fn.Request) -> https_fn.Response:
     """Verifies Stripe signature on the raw request body and processes payment lifecycle events."""
     rejected = check_post_request(req, WEBHOOK_MAX_BODY_BYTES)
@@ -83,7 +84,7 @@ def stripe_webhook(req: https_fn.Request) -> https_fn.Response:
 
 @scheduler_fn.on_schedule(
     schedule=EXPIRE_SCHEDULE,
-    secrets=[config.STRIPE_SECRET_KEY],
+    secrets=[config.STRIPE_SECRET_KEY, *mail_config.SECRETS],
     retry_count=0,
     memory=options.MemoryOption.MB_256,
 )
