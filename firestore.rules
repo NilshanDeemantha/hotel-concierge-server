@@ -16,6 +16,8 @@ service cloud.firestore {
     //   `payments`, `menuItems`, `diningRequests`, `guestMemory` or `reviews`.
     // Writing from a browser:
     // - Only an admin may create or update a room or availability, and only a valid one (see validRoom, validAvailability).
+    // - An admin may also update `bookings` solely to advance front-desk check-in, record in-stay folio updates,
+    //   and complete check-out (`confirmed` -> `checked_in` -> `checked_out`, see validBookingAdminUpdate).
     // - Kitchen staff (admins or restaurant staff) may update `diningRequests` solely to advance status
     //   (`requested` -> `preparing` -> `served`) with server timestamps (see validDiningStatusUpdate).
     // - Nothing else is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
@@ -88,6 +90,117 @@ service cloud.firestore {
         );
     }
 
+    // Per-adult guest registration entry inside `checkInRegistration.adultGuests`.
+    function validAdultGuestEntry(g) {
+      return g is map
+        && g.keys().hasOnly(['id', 'fullName', 'idType', 'idNumber', 'nationality', 'passportExpiry', 'phone', 'email', 'address'])
+        && g.keys().hasAll(['id', 'fullName', 'idType', 'idNumber', 'nationality', 'passportExpiry', 'phone', 'email', 'address'])
+        && g.id is string && g.id.size() >= 1 && g.id.size() <= 40
+        && g.fullName is string && g.fullName.size() >= 1 && g.fullName.size() <= 80
+        && g.idType is string && g.idType in ['nic', 'passport', 'driving_license']
+        && g.idNumber is string && g.idNumber.size() >= 2 && g.idNumber.size() <= 32
+        && g.nationality is string && g.nationality.size() >= 2 && g.nationality.size() <= 60
+        && g.passportExpiry is string && g.passportExpiry.size() <= 10
+        && (g.idType != 'passport' || g.passportExpiry.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'))
+        && g.phone is string && g.phone.size() >= 6 && g.phone.size() <= 20
+        && g.email is string && g.email.size() <= 120
+        && g.address is string && g.address.size() <= 200;
+    }
+
+    // Front-desk check-in registration card captured when an admin checks in a confirmed booking.
+    function validCheckInRegistration(reg) {
+      return reg is map
+        && reg.keys().hasOnly(['primaryGuestName', 'idType', 'idNumber', 'nationality', 'passportExpiry', 'phone', 'email', 'address', 'vehicleNumber', 'adultsCount', 'childrenCount', 'adultGuests', 'childGuests', 'keyCardsIssued', 'notes', 'policyAccepted'])
+        && reg.keys().hasAll(['primaryGuestName', 'idType', 'idNumber', 'nationality', 'passportExpiry', 'phone', 'email', 'address', 'vehicleNumber', 'adultsCount', 'childrenCount', 'adultGuests', 'childGuests', 'keyCardsIssued', 'notes', 'policyAccepted'])
+        && reg.primaryGuestName is string && reg.primaryGuestName.size() >= 1 && reg.primaryGuestName.size() <= 80
+        && reg.idType is string && reg.idType in ['nic', 'passport', 'driving_license']
+        && reg.idNumber is string && reg.idNumber.size() >= 2 && reg.idNumber.size() <= 32
+        && reg.nationality is string && reg.nationality.size() >= 2 && reg.nationality.size() <= 60
+        && reg.passportExpiry is string && reg.passportExpiry.size() <= 10
+        && (reg.idType != 'passport' || reg.passportExpiry.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'))
+        && reg.phone is string && reg.phone.size() >= 6 && reg.phone.size() <= 20
+        && reg.email is string && reg.email.size() <= 120
+        && reg.address is string && reg.address.size() <= 200
+        && reg.vehicleNumber is string && reg.vehicleNumber.size() <= 20
+        && reg.adultsCount is int && reg.adultsCount >= 1 && reg.adultsCount <= 12
+        && reg.childrenCount is int && reg.childrenCount >= 0 && reg.childrenCount <= 12
+        && reg.adultGuests is list && reg.adultGuests.size() == reg.adultsCount && reg.adultGuests.size() >= 1 && reg.adultGuests.size() <= 12
+        && validAdultGuestEntry(reg.adultGuests[0])
+        && (reg.adultGuests.size() < 2 || validAdultGuestEntry(reg.adultGuests[1]))
+        && (reg.adultGuests.size() < 3 || validAdultGuestEntry(reg.adultGuests[2]))
+        && (reg.adultGuests.size() < 4 || validAdultGuestEntry(reg.adultGuests[3]))
+        && (reg.adultGuests.size() < 5 || validAdultGuestEntry(reg.adultGuests[4]))
+        && (reg.adultGuests.size() < 6 || validAdultGuestEntry(reg.adultGuests[5]))
+        && reg.childGuests is list && reg.childGuests.size() <= 12
+        && reg.keyCardsIssued is int && reg.keyCardsIssued >= 1 && reg.keyCardsIssued <= 12
+        && reg.notes is string && reg.notes.size() <= 300
+        && reg.policyAccepted is bool && reg.policyAccepted == true;
+    }
+
+    // Front-desk check-out settlement summary verified when an admin completes a guest's check-out.
+    function validCheckoutSettlement(s) {
+      return s is map
+        && s.keys().hasOnly(['extraDiningLKR', 'incidentalsLKR', 'discountLKR', 'discountReason', 'totalExtrasLKR', 'paidMidStayLKR', 'collectedAtCheckoutLKR', 'paymentMethod', 'paymentReference', 'keysReturned', 'notes', 'allPaid'])
+        && s.keys().hasAll(['extraDiningLKR', 'incidentalsLKR', 'discountLKR', 'discountReason', 'totalExtrasLKR', 'paidMidStayLKR', 'collectedAtCheckoutLKR', 'paymentMethod', 'paymentReference', 'keysReturned', 'notes', 'allPaid'])
+        && s.extraDiningLKR is int && s.extraDiningLKR >= 0 && s.extraDiningLKR <= 50000000
+        && s.incidentalsLKR is int && s.incidentalsLKR >= 0 && s.incidentalsLKR <= 50000000
+        && s.discountLKR is int && s.discountLKR >= 0 && s.discountLKR <= s.extraDiningLKR + s.incidentalsLKR
+        && s.discountReason is string && s.discountReason.size() <= 200
+        && s.totalExtrasLKR is int && s.totalExtrasLKR == s.extraDiningLKR + s.incidentalsLKR - s.discountLKR
+        && s.paidMidStayLKR is int && s.paidMidStayLKR >= 0 && s.paidMidStayLKR <= s.totalExtrasLKR
+        && s.collectedAtCheckoutLKR is int && s.collectedAtCheckoutLKR == s.totalExtrasLKR - s.paidMidStayLKR
+        && s.paymentMethod is string && ((s.collectedAtCheckoutLKR == 0 && s.paymentMethod == 'none') || s.paymentMethod in ['cash', 'card_pos'])
+        && s.paymentReference is string && s.paymentReference.size() <= 80
+        && s.keysReturned is bool && s.keysReturned == true
+        && s.notes is string && s.notes.size() <= 300
+        && s.allPaid is bool && s.allPaid == true;
+    }
+
+    function validBookingCheckIn(oldData, newData) {
+      return oldData.status == 'confirmed'
+        && newData.status == 'checked_in'
+        && newData.diff(oldData).affectedKeys().hasOnly(['status', 'checkInRegistration', 'checkedInAt', 'checkedInBy', 'folioItems', 'settledDiningIds', 'updatedAt'])
+        && newData.keys().hasAll(['status', 'checkInRegistration', 'checkedInAt', 'checkedInBy', 'folioItems', 'updatedAt'])
+        && newData.checkedInAt == request.time
+        && newData.updatedAt == request.time
+        && newData.checkedInBy == request.auth.uid
+        && newData.folioItems is list && newData.folioItems.size() <= 50
+        && (!('settledDiningIds' in newData) || (newData.settledDiningIds is list && newData.settledDiningIds.size() <= 50))
+        && validCheckInRegistration(newData.checkInRegistration);
+    }
+
+    function validBookingFolioUpdate(oldData, newData) {
+      return oldData.status == 'checked_in'
+        && newData.status == 'checked_in'
+        && newData.diff(oldData).affectedKeys().hasOnly(['folioItems', 'settledDiningIds', 'updatedAt'])
+        && newData.keys().hasAll(['status', 'folioItems', 'updatedAt'])
+        && newData.updatedAt == request.time
+        && newData.folioItems is list && newData.folioItems.size() <= 50
+        && (!('settledDiningIds' in newData) || (newData.settledDiningIds is list && newData.settledDiningIds.size() <= 50));
+    }
+
+    function validBookingCheckOut(oldData, newData) {
+      return oldData.status == 'checked_in'
+        && newData.status == 'checked_out'
+        && newData.diff(oldData).affectedKeys().hasOnly(['status', 'folioItems', 'settledDiningIds', 'checkoutSettlement', 'checkedOutAt', 'checkedOutBy', 'actualCheckOutDate', 'updatedAt'])
+        && newData.keys().hasAll(['status', 'folioItems', 'checkoutSettlement', 'checkedOutAt', 'checkedOutBy', 'actualCheckOutDate', 'updatedAt'])
+        && newData.checkedOutAt == request.time
+        && newData.updatedAt == request.time
+        && newData.checkedOutBy == request.auth.uid
+        && newData.actualCheckOutDate is string && newData.actualCheckOutDate.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && newData.folioItems is list && newData.folioItems.size() <= 50
+        && (!('settledDiningIds' in newData) || (newData.settledDiningIds is list && newData.settledDiningIds.size() <= 50))
+        && validCheckoutSettlement(newData.checkoutSettlement);
+    }
+
+    // Admins may only advance bookings through front-desk check-in (`confirmed` -> `checked_in`),
+    // in-stay folio updates (`checked_in` -> `checked_in`), and check-out (`checked_in` -> `checked_out`).
+    function validBookingAdminUpdate(oldData, newData) {
+      return validBookingCheckIn(oldData, newData)
+        || validBookingFolioUpdate(oldData, newData)
+        || validBookingCheckOut(oldData, newData);
+    }
+
     match /conversations/{id} {
       allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
@@ -103,9 +216,10 @@ service cloud.firestore {
       allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() && validRoom(request.resource.data);
     }
-    // Bookings are written by Xenia (the server); admins may read them.
+    // Bookings are written by Xenia (the server); admins may read them and advance front-desk check-in, folio updates, and check-out.
     match /bookings/{id} {
       allow read: if isAdmin();
+      allow update: if isAdmin() && validBookingAdminUpdate(resource.data, request.resource.data);
     }
     // One payment record per booking, written by the server (Stripe results only, no card data); admins may read.
     match /payments/{id} {

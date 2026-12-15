@@ -26,12 +26,17 @@ def find_guest_booking_by_reference(db, uid: str, reference: str) -> dict:
 
 
 def is_stay_active(booking_data: dict, at: datetime) -> bool:
-    """Returns True if `booking_data` is confirmed and its check-in..check-out window includes `at`."""
-    if booking_data.get("status") != BookingStatus.CONFIRMED:
+    """Returns True if `booking_data` is an active stay (`confirmed` or `checked_in`) covering `at`."""
+    status = booking_data.get("status")
+    if status not in (BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN):
         return False
     start = parse_hotel_moment(booking_data.get("checkIn"), booking_data.get("checkInTime"), DEFAULT_CHECK_IN_TIME)
     end = parse_hotel_moment(booking_data.get("checkOut"), booking_data.get("checkOutTime"), DEFAULT_CHECK_OUT_TIME)
-    return bool(start and end and start <= at <= end)
+    if not (start and end):
+        return False
+    if status == BookingStatus.CHECKED_IN:
+        return start.replace(hour=0, minute=0, second=0, microsecond=0) <= at <= end
+    return start <= at <= end
 
 
 def find_active_stay(db, uid: str, at: datetime) -> dict | None:
@@ -65,11 +70,12 @@ def list_confirmed_checkins_on(db, check_in_iso: str) -> list[dict]:
 
 
 def list_confirmed_checkouts_on(db, check_out_iso: str) -> list[dict]:
-    """Returns confirmed bookings whose `checkOut` date equals `check_out_iso` (single-field query, no composite index)."""
+    """Returns active/completed bookings (`confirmed`, `checked_in`, `checked_out`) checking out on `check_out_iso`."""
+    allowed = (BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN, BookingStatus.CHECKED_OUT)
     snaps = db.collection(Collection.BOOKINGS).where(filter=FieldFilter("checkOut", "==", check_out_iso)).stream()
     found: list[dict] = []
     for snap in snaps:
         data = snap.to_dict() or {}
-        if data.get("status") == BookingStatus.CONFIRMED:
+        if data.get("status") in allowed:
             found.append({**data, "bookingId": data.get("bookingId") or snap.id})
     return found

@@ -45,6 +45,13 @@ def test_the_current_stay_names_room_dates_and_that_the_guest_is_staying(store):
     assert "staying now" in t and "check-out by 11:00" in t
 
 
+def test_checked_in_appears_in_stay_context_and_checked_out_is_excluded(store):
+    store.put("bookings/b1", {**B, "status": "checked_in"})
+    assert "checked in" in text(store) and "staying now" in text(store)
+    store.put("bookings/b1", {**B, "status": "checked_out"})
+    assert "no current or upcoming bookings" in text(store)
+
+
 def test_an_upcoming_booking_is_listed_with_its_payment_state(store):
     store.put("bookings/b2", {**B, "reference": "TB-BBBBBB", "status": "payment_pending", "checkIn": "2027-01-10", "checkOut": "2027-01-12"})
     t = text(store)
