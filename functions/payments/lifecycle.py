@@ -5,7 +5,7 @@ from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 from core.enums import BookingStatus, CancelReason, Collection, PaymentRecordStatus
-from payments import checkout, config, notices, transactions
+from payments import checkout, config, notices, receipt, transactions
 
 
 def _refund_late_payment(db, booking_ref, booking: dict, session: dict) -> None:
@@ -33,6 +33,7 @@ def mark_paid(db, session: dict, event_id: str | None = None) -> str:
     )
 
     if outcome == "confirmed_now":
+        receipt.send(booking, session)  # First: it never raises, so a failing chat notice cannot lose the email.
         notices.paid(booking)
     elif outcome == BookingStatus.CANCELLED and not booking.get("refundedAt") and not booking.get("paidAt"):
         _refund_late_payment(db, booking_ref, booking, session)

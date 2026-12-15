@@ -21,7 +21,8 @@ from concierge.tools import ToolContext, make_tools
 from concierge.tools.hotel_tools import get_hotel_info
 from core.errors import BookingError, PaymentError
 from fakes import Db, Store, retrying
-from payments import checkout, config, lifecycle, notices, policy, refunds, transactions, webhook
+from mail import sender
+from payments import checkout, config, lifecycle, notices, policy, receipt, refunds, transactions, webhook
 
 app = flask.Flask(__name__)
 SECRET, HOOK_SECRET = "sk_test_123", "whsec_test"
@@ -74,6 +75,7 @@ def world():
         patch.object(transactions.firestore, "transactional", retrying),
         patch.object(notices.chat, "save_notice", sent),
         patch.object(notices.chat, "set_payment_status"),
+        patch.object(notices.whatsapp_guests, "close_after_payment"),  # It reads real Firestore.
         patch.object(checkout.auth, "get_user", return_value=MagicMock(email="amara@example.com")),
     ):
         yield store, Db(store), sent
@@ -111,7 +113,7 @@ def test_create_session_is_one_time_server_priced_and_expires_with_the_booking(w
     assert kw["line_items"][0]["price_data"]["currency"] == "lkr" and kw["client_reference_id"] == "b1"
     assert kw["expires_at"] == int(LATER.timestamp())
     assert kw["idempotency_key"] == "checkout-b1" and kw["api_key"] == SECRET
-    assert kw["customer_email"] == "amara@example.com"
+    assert kw["customer_email"] == "amara@example.com" and kw["invoice_creation"] == {"enabled": True}
     assert kw["success_url"].startswith(config.SITE_URL + "/payment/success") and kw["cancel_url"].startswith(config.SITE_URL + "/payment/cancelled")
     assert link == {"url": created.url, "expiresAt": LATER.isoformat(), "sessionId": "cs_new"}
     assert store.docs["bookings/b1"]["checkoutSessionId"] == "cs_new"
@@ -508,3 +510,73 @@ def test_set_payment_status_updates_every_payment_message_of_the_booking_and_nev
     doc.reference.update.assert_called_once_with({"payment.status": "paid"})
     with patch.object(chat.firestore, "client", side_effect=RuntimeError("down")):
         chat.set_payment_status("b1", "paid")
+
+
+@pytest.fixture
+def mail_env(monkeypatch):
+    for name, value in (("SMTP_LOGIN", "login"), ("SMTP_PASSWORD", "key"), ("MAIL_FROM", "bookings@example.com")):
+        monkeypatch.setenv(name, value)
+
+
+def sent_messages(smtp):
+    return [call.args[0] for call in smtp.return_value.__enter__.return_value.send_message.call_args_list]
+
+
+def paid_intent(receipt_url="https://pay.stripe.com/receipts/invoices/abc?s=ap"):
+    return MagicMock(latest_charge=MagicMock(receipt_url=receipt_url))
+
+
+def test_paying_emails_the_guest_one_confirmation_with_stripes_receipt_pdf(world, mail_env):
+    _, db, _ = world
+    with (
+        patch.object(sender.smtplib, "SMTP") as smtp,
+        patch.object(receipt.stripe.PaymentIntent, "retrieve", return_value=paid_intent()) as retrieve,
+        patch.object(receipt.urllib.request, "urlopen") as urlopen,
+    ):
+        urlopen.return_value.__enter__.return_value.read.return_value = b"%PDF-stripe-receipt"
+        lifecycle.mark_paid(db, session(invoice="in_1"))
+        lifecycle.mark_paid(db, session(invoice="in_1"))
+
+    retrieve.assert_called_once_with("pi_1", expand=["latest_charge"], api_key=SECRET)
+    urlopen.assert_called_once_with("https://pay.stripe.com/receipts/invoices/abc/pdf?s=ap", timeout=receipt.RECEIPT_TIMEOUT_SECONDS)
+    smtp.return_value.__enter__.return_value.login.assert_called_once_with("login", "key")
+    [message] = sent_messages(smtp)
+    assert message["To"] == "amara@example.com" and message["Subject"] == "Booking confirmed: TB-AAAAAA, Thambili Bay Hotel"
+    assert message["From"] == "Thambili Bay Hotel <bookings@example.com>"
+    body = message.get_body(("plain",)).get_content()
+    assert "Dear Amara," in body and "Room: Ocean Breeze (Deluxe Room), room 202" in body and "Total paid: LKR 96,000" in body
+    assert "Your receipt is attached." in body
+    [pdf] = message.iter_attachments()
+    assert pdf.get_filename() == "Receipt-TB-AAAAAA.pdf" and pdf.get_content_type() == "application/pdf"
+    assert pdf.get_content() == b"%PDF-stripe-receipt"
+
+
+def test_the_confirmation_still_goes_out_without_a_receipt(world, mail_env):
+    with (
+        patch.object(sender.smtplib, "SMTP") as smtp,
+        patch.object(receipt.stripe.PaymentIntent, "retrieve", side_effect=[RuntimeError("stripe down"), paid_intent()]),
+        patch.object(receipt.urllib.request, "urlopen") as urlopen,
+    ):
+        urlopen.return_value.__enter__.return_value.read.return_value = b"<!DOCTYPE html>"
+        receipt.send(booking(), session())  # a link made before invoices were turned on
+        receipt.send(booking(), session(invoice="in_1"))  # Stripe failed
+        receipt.send(booking(), session(invoice="in_1"))  # the link returned a page, not a PDF
+
+    for message in sent_messages(smtp):
+        assert not list(message.iter_attachments())
+        assert "receipt is attached" not in message.get_body(("plain",)).get_content()
+    assert len(sent_messages(smtp)) == 3
+
+
+def test_a_failed_email_never_undoes_or_blocks_the_confirmation(world, mail_env):
+    store, db, sent = world
+    with patch.object(sender.smtplib, "SMTP", side_effect=OSError("smtp down")):
+        assert lifecycle.mark_paid(db, session()) == "confirmed_now"
+    assert store.docs["bookings/b1"]["status"] == "confirmed" and sent.call_args.args[2] == "b1-paid"
+
+
+def test_no_email_is_attempted_without_an_address_or_mail_settings(world):
+    with patch.object(sender.smtplib, "SMTP") as smtp:
+        receipt.send(booking(), session())  # mail settings are not configured in tests
+        receipt.send(booking(), session(customer_details={}))
+    smtp.assert_not_called()

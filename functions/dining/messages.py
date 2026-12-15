@@ -3,7 +3,7 @@
 from google.api_core.exceptions import AlreadyExists
 
 from concierge.runtime import chat
-from core.enums import DiningService
+from core.enums import DiningService, meal_plan_label
 from utils.datetime_utils import format_hotel_clock, format_hotel_clock_and_date
 from utils.formatting import format_lkr
 
@@ -42,11 +42,22 @@ def _format_timing(request: dict) -> str:
     )
 
 
+def _format_package_billing(request: dict) -> str:
+    if "includedInMealPlan" not in request:
+        return ""
+    board = meal_plan_label(request.get("mealPlan")) or "Bed & Breakfast"
+    if request["includedInMealPlan"]:
+        return f" Included in your {board} package (no extra charge at check-out)."
+    billable = int(request.get("billableLKR") or request.get("totalLKR") or 0)
+    return f" Note: This meal is outside your {board} package, so {format_lkr(billable)} will be added to your stay bill at check-out."
+
+
 def request_text(request: dict) -> str:
     """Formats the exact server-written dining request confirmation message."""
     return (
         f"Your dining request {request['reference']} is received: {_format_dishes(request)}. "
-        f"Total {format_lkr(request['totalLKR'])}. It {_format_delivery(request)}. {_format_timing(request)}"
+        f"Total {format_lkr(request['totalLKR'])}.{_format_package_billing(request)} "
+        f"It {_format_delivery(request)}. {_format_timing(request)}"
     )
 
 
@@ -54,7 +65,8 @@ def updated_text(request: dict) -> str:
     """Formats the deterministic confirmation message after a guest updates a dining request."""
     return (
         f"Your dining request {request['reference']} has been updated: {_format_dishes(request)}. "
-        f"Total {format_lkr(request['totalLKR'])}. It {_format_delivery(request)}. {_format_timing(request)}"
+        f"Total {format_lkr(request['totalLKR'])}.{_format_package_billing(request)} "
+        f"It {_format_delivery(request)}. {_format_timing(request)}"
     )
 
 

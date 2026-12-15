@@ -15,7 +15,9 @@ from utils.formatting import format_lkr
 
 
 def _format_booking_line(booking: dict, at: datetime) -> str:
-    if bookings_repo.is_stay_active(booking, at):
+    if booking.get("status") == BookingStatus.CHECKED_IN:
+        state = "checked in — the guest is staying now"
+    elif bookings_repo.is_stay_active(booking, at):
         state = "the guest is staying now"
     elif booking["status"] == BookingStatus.CONFIRMED:
         state = "paid and confirmed"

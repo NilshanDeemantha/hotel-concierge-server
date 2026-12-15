@@ -6,11 +6,11 @@ Backend for the Thambili Bay Hotel concierge bot, a demo AI assistant for a fict
 
 Xenia can list the rooms (type, price, features, times), find the rooms free for given dates, and book one. A booking is made only after the guest says yes to the exact room, dates and total (the `create_booking` tool needs `guest_has_confirmed`). It writes the booking to `bookings` and marks every night as booked in `availability` in **one Firestore transaction**: if two guests ask for the same room and nights at the same moment, Firestore retries the second, which then sees the nights taken and gets a "no longer available" answer. The same message cannot book twice (the booking id comes from the message, room and dates), a guest can hold at most 3 upcoming bookings, a stay is at most 14 nights and at most 365 days ahead. After a booking the server (not the model) sends a second message with the exact details and a reference like `TB-1A2B3C`.
 
-Needs `firestore.indexes.json` deployed (`messages` by `conversationId` and `createdAt`); until the index is built Xenia answers from the current message alone. Admins can read `bookings` (rules). Not built yet: payment, cancelling or changing a booking, a bookings screen in the admin site, and emailing the confirmation.
+Needs `firestore.indexes.json` deployed (`messages` by `conversationId` and `createdAt`); until the index is built Xenia answers from the current message alone. Admins can read `bookings` (rules). Not built yet: payment, cancelling or changing a booking, and a bookings screen in the admin site.
 
 ## Payments (Stripe, one-time)
 
-After a booking Xenia's room is **reserved**, not confirmed. The server makes a Stripe Checkout Session (mode `payment`, one-time) for the booking's price, in LKR, and sends the guest a separate message with a **Pay now** button and the time the link expires (30 minutes, `PAYMENT_WINDOW` in `functions/payments/config.py`). Paying keeps the booking (`payment_pending` becomes `confirmed`, and the guest gets a receipt message). Not paying in time cancels it (`cancelled`), frees its nights and tells the guest.
+After a booking Xenia's room is **reserved**, not confirmed. The server makes a Stripe Checkout Session (mode `payment`, one-time) for the booking's price, in LKR, and sends the guest a separate message with a **Pay now** button and the time the link expires (30 minutes, `PAYMENT_WINDOW` in `functions/payments/config.py`). Paying keeps the booking (`payment_pending` becomes `confirmed`, and the guest gets a receipt message and a confirmation email with Stripe's receipt PDF, see [Email](#email)). Not paying in time cancels it (`cancelled`), frees its nights and tells the guest.
 
 How the money side is kept safe:
 
@@ -29,6 +29,18 @@ Setup (test mode first):
 3. In Stripe, Developers, Webhooks: add that URL as an endpoint with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Copy its signing secret (`whsec_...`), set it with `firebase functions:secrets:set STRIPE_CHECKOUT_WEBHOOK_KEY` and redeploy `stripe_webhook`.
 4. Pay with the test card `4242 4242 4242 4242`, any future expiry and any CVC.
 5. For live: use the live keys and a live-mode endpoint with its own signing secret.
+
+## Email
+
+When a payment confirms a booking, the guest is emailed a confirmation with Stripe's receipt PDF attached (`Receipt-TB-1A2B3C.pdf`, "paid", with the card), sent to the email they paid with on Stripe. The PDF is downloaded from the charge's `receipt_url` with `/pdf` added to its path. Stripe doesn't document that link, and it only works for invoiced payments, so Checkout makes an invoice (`invoice_creation` in `functions/payments/checkout.py`), and Stripe charges its Invoicing fee for each paid invoice. The seller name and address on the receipt come from the Stripe account's public business details. If the receipt is missing or its download fails, the email still goes out, without the attachment. It goes out once, from the same transaction outcome as the chat receipt, so a repeated webhook never sends it twice. A failed email is logged and never undoes or delays the confirmation, and it is not retried. `functions/mail/sender.py` sends any plain-text email with attachments over SMTP, so other emails can reuse it.
+
+Email goes through SMTP, by default [Brevo](https://www.brevo.com)'s free plan (300 emails a day, no domain needed). Without the secrets (emulator, tests) nothing is sent.
+
+1. Sign up at Brevo, verify the sender address under Senders, and create an SMTP key (SMTP & API, SMTP).
+2. Set the secrets: `firebase functions:secrets:set SMTP_LOGIN` (the SMTP login shown there), `SMTP_PASSWORD` (the SMTP key) and `MAIL_FROM` (exactly the verified sender address: Brevo rejects a `+` alias of it, after accepting it over SMTP).
+3. Deploy `stripe_webhook` and `expire_unpaid_bookings`, which need these secrets to exist, and `answer`, which makes the Checkout sessions.
+
+To use Gmail instead (500 a day): turn on 2-step verification, create an app password, set `SMTP_HOST = "smtp.gmail.com"` in `functions/mail/config.py`, and use the Gmail address as `SMTP_LOGIN` and `MAIL_FROM` and the app password as `SMTP_PASSWORD`.
 
 ## WhatsApp booking channel
 
@@ -142,6 +154,20 @@ Dining is à la carte, never a buffet. When a guest asks for the menu, Xenia cal
 separate message with the menu PDF (`document: {url, name}`) and a short text with the serving hours and preparation time
 of each meal (`functions/messages/menu.py`). The PDF is in Storage under `menus/`, uploaded by staff; the link and the
 times are in `menu.py` (placeholders: set the real ones). Xenia cannot take food orders: she points guests to reception.
+
+## Spa menu
+
+When a guest asks about the spa, its treatments or prices (on the website or WhatsApp), Xenia calls `send_spa_menu`; the
+server then saves a separate message with the spa menu PDF and its opening hours (`functions/spa/`). Xenia does not know
+the treatment prices and cannot book treatments: guests book them at reception. The link and the hours are in
+`spa/constants.py`. Upload the PDF to Storage with the download token that link uses:
+
+```bash
+gcloud storage cp thambili-bay-spa-menu.pdf gs://thambili-bay-concierge.firebasestorage.app/menus/thambili-bay-spa-menu.pdf \
+  --content-type=application/pdf --custom-metadata=firebaseStorageDownloadTokens=5a4f5479-e0e1-49e1-902f-a4c071ac8b83
+```
+
+A new PDF uploaded the same way keeps the same link.
 
 ## Endpoints
 

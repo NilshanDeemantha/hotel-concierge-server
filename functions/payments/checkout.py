@@ -56,6 +56,7 @@ def create_session(db, booking: dict) -> dict:
             },
         }],
         metadata={"booking_id": booking_id, "reference": booking["reference"]},
+        invoice_creation={"enabled": True},  # Only invoiced payments have a receipt PDF, which goes in the confirmation email.
         payment_intent_data={
             "description": f"Thambili Bay booking {booking['reference']}",
             "metadata": {"booking_id": booking_id, "reference": booking["reference"]},

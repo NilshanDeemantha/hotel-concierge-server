@@ -12,6 +12,7 @@ class ReplyEffects:
     resend: list[dict] = field(default_factory=list)
     cancelled: list[tuple[dict, dict]] = field(default_factory=list)
     menus: list[str] = field(default_factory=list)
+    spa_menu: bool = False
     dining_made: list[dict] = field(default_factory=list)
     dining_updated: list[dict] = field(default_factory=list)
     dining_cancelled: list[dict] = field(default_factory=list)
