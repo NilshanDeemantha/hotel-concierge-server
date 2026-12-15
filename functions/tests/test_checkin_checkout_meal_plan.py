@@ -11,7 +11,7 @@ from concierge import prompts
 from concierge.context import stay as stay_ctx
 from concierge.tools import ToolContext, make_tools
 from core.config import HOTEL_TIMEZONE
-from core.enums import BookingStatus, FolioCategory, ReviewCategory, ReviewOption
+from core.enums import BookingStatus, FolioCategory, ReviewCategory, ReviewOption, UserRole, is_staff_claims
 from core.errors import BookingError
 from dining import meal_plan, messages as dining_messages, service as dr
 from fakes import Db, Store
@@ -244,16 +244,21 @@ def test_stay_night_cap_and_fb_allowance_and_folio_categories(store):
     assert lunch["includedInMealPlan"] is True and dinner["includedInMealPlan"] is True
     assert extra_dinner["includedInMealPlan"] is False and extra_dinner["billableLKR"] > 0
 
-    # Folio categories explicitly exclude damages and security rules enforce admin booking invariants
+    # Folio categories explicitly exclude damages and security rules enforce admin & roomService booking invariants
     assert FolioCategory.values() == ("minibar", "laundry", "extra_service")
+    assert UserRole.values() == ("admin", "restaurant", "roomService")
+    assert is_staff_claims({"roomService": True}) is True
+    assert is_staff_claims({"uid": "guest-1"}) is False
     rules_src = RULES_PATH.read_text(encoding="utf-8")
     assert rules_src.count("{") == rules_src.count("}")
     for fn_name in (
+        "isRoomService",
         "validAdultGuestEntry",
         "validCheckInRegistration",
         "validCheckoutSettlement",
         "validBookingCheckIn",
         "validBookingFolioUpdate",
+        "validRoomServiceFolioUpdate",
         "validBookingCheckOut",
         "validBookingAdminUpdate",
     ):

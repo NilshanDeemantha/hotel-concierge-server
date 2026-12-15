@@ -511,6 +511,14 @@ class UserRole(BaseStrEnum):
 
     ADMIN = "admin"
     RESTAURANT = "restaurant"
+    ROOM_SERVICE = "roomService"
+
+
+def is_staff_claims(claims: dict | None) -> bool:
+    """Returns True when `claims` carries any internal staff role (`admin`, `restaurant`, `roomService`)."""
+    if not claims:
+        return False
+    return any(claims.get(role.value) is True for role in UserRole)
 
 
 class DiningRequestStatus(BaseStrEnum):

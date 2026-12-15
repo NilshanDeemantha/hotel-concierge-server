@@ -5,10 +5,14 @@ service cloud.firestore {
     // Who may read what, from a browser:
     // - Anyone (including unauthenticated visitors) may read active rooms (`active == true`) for the public site;
     //   inactive rooms remain hidden from non-admins.
-    // - A signed-in guest (without the `restaurant` claim) may also read only their own conversation and messages, so the chat updates live.
+    // - A signed-in guest (without the `restaurant` or `roomService` claims) may also read only their own conversation and messages, so the chat updates live.
     // - A signed-in restaurant staff member (an account with the `restaurant` claim set to true) may read
     //   `menuItems` and `diningRequests` for the kitchen dashboard, and cannot access Xenia guest chat
     //   (`conversations` or `messages`) or any other private collection.
+    // - A signed-in room service staff member (an account with the `roomService` claim set to true) may read
+    //   `bookings` and update `folioItems` (minibar, laundry, and room/extra service charges) on `checked_in`
+    //   bookings (see validRoomServiceFolioUpdate), and cannot check guests in/out or access Xenia guest chat
+    //   (`conversations` or `messages`), `payments`, `users`, `diningRequests`, or any other private collection.
     // - A signed-in admin (an account with the `admin` claim set to true) may read every conversation,
     //   every message, every guest profile in `users`, every room (active and inactive), all availability,
     //   bookings, payments, menu items, dining requests, guest memory and reviews, for the staff dashboard.
@@ -18,6 +22,8 @@ service cloud.firestore {
     // - Only an admin may create or update a room or availability, and only a valid one (see validRoom, validAvailability).
     // - An admin may also update `bookings` solely to advance front-desk check-in, record in-stay folio updates,
     //   and complete check-out (`confirmed` -> `checked_in` -> `checked_out`, see validBookingAdminUpdate).
+    // - Room service staff (`roomService` claim) may update `bookings` solely to record `folioItems` on
+    //   `checked_in` bookings with a server timestamp (see validRoomServiceFolioUpdate).
     // - Kitchen staff (admins or restaurant staff) may update `diningRequests` solely to advance status
     //   (`requested` -> `preparing` -> `served`) with server timestamps (see validDiningStatusUpdate).
     // - Nothing else is written from a browser. The server writes everything else through the Admin SDK, which ignores these rules.
@@ -27,6 +33,10 @@ service cloud.firestore {
 
     function isRestaurant() {
       return request.auth != null && request.auth.token.get('restaurant', false) == true;
+    }
+
+    function isRoomService() {
+      return request.auth != null && request.auth.token.get('roomService', false) == true;
     }
 
     function isKitchenStaff() {
@@ -179,6 +189,15 @@ service cloud.firestore {
         && (!('settledDiningIds' in newData) || (newData.settledDiningIds is list && newData.settledDiningIds.size() <= 50));
     }
 
+    function validRoomServiceFolioUpdate(oldData, newData) {
+      return oldData.status == 'checked_in'
+        && newData.status == 'checked_in'
+        && newData.diff(oldData).affectedKeys().hasOnly(['folioItems', 'updatedAt'])
+        && newData.keys().hasAll(['status', 'folioItems', 'updatedAt'])
+        && newData.updatedAt == request.time
+        && newData.folioItems is list && newData.folioItems.size() <= 50;
+    }
+
     function validBookingCheckOut(oldData, newData) {
       return oldData.status == 'checked_in'
         && newData.status == 'checked_out'
@@ -202,11 +221,11 @@ service cloud.firestore {
     }
 
     match /conversations/{id} {
-      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && !isRoomService() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /messages/{id} {
-      allow read: if request.auth != null && !isRestaurant() && resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null && !isRestaurant() && !isRoomService() && resource.data.uid == request.auth.uid;
       allow read: if isAdmin();
     }
     match /users/{id} {
@@ -216,10 +235,12 @@ service cloud.firestore {
       allow read: if isAdmin() || resource.data.active == true;
       allow create, update: if isAdmin() && validRoom(request.resource.data);
     }
-    // Bookings are written by Xenia (the server); admins may read them and advance front-desk check-in, folio updates, and check-out.
+    // Bookings are written by Xenia (the server); admins may read them and advance front-desk check-in, folio updates, and check-out;
+    // room service staff may read them and update `folioItems` on `checked_in` bookings.
     match /bookings/{id} {
-      allow read: if isAdmin();
-      allow update: if isAdmin() && validBookingAdminUpdate(resource.data, request.resource.data);
+      allow read: if isAdmin() || isRoomService();
+      allow update: if (isAdmin() && validBookingAdminUpdate(resource.data, request.resource.data))
+        || (isRoomService() && validRoomServiceFolioUpdate(resource.data, request.resource.data));
     }
     // One payment record per booking, written by the server (Stripe results only, no card data); admins may read.
     match /payments/{id} {

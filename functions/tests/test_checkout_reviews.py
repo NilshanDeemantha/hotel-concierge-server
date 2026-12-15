@@ -292,7 +292,11 @@ def test_submit_review_http_endpoint_auth_and_validation(verify, submit, db_clie
 
     # Internal staff roles -> 403
     verify.side_effect = None
-    for claims in ({"uid": "u1", "admin": True}, {"uid": "u1", "restaurant": True}):
+    for claims in (
+        {"uid": "u1", "admin": True},
+        {"uid": "u1", "restaurant": True},
+        {"uid": "u1", "roomService": True},
+    ):
         verify.return_value = claims
         assert post_review(valid_payload()).status_code == 403
 

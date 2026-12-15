@@ -4,6 +4,7 @@ from firebase_admin import firestore
 from firebase_functions import https_fn, options, scheduler_fn
 
 from core.config import POST_ONLY_CORS
+from core.enums import is_staff_claims
 from core.errors import ReviewError
 from core.http import parse_json_object, run_post_endpoint, verify_bearer_claims
 from reviews import service, validation
@@ -32,7 +33,7 @@ def submit_review(req: https_fn.Request) -> https_fn.Response:
 
     def handle() -> tuple[dict, int]:
         claims = verify_bearer_claims(req, error_cls=ReviewError)
-        if claims.get("admin") is True or claims.get("restaurant") is True:
+        if is_staff_claims(claims):
             raise ReviewError(403, "Guest reviews are not available for internal staff accounts.")
         body = parse_json_object(req)
         validated = validation.validate_submission(body)
