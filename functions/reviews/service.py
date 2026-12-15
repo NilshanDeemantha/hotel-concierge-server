@@ -71,13 +71,14 @@ def submit_review(db, *, uid: str, payload: dict, today: date | None = None) -> 
     if not booking or booking.get("uid") != uid:
         raise ReviewError(404, "We could not find that booking on your account.")
 
-    if booking.get("status") != BookingStatus.CONFIRMED:
+    status = booking.get("status")
+    if status not in (BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN, BookingStatus.CHECKED_OUT):
         raise ReviewError(400, "Only confirmed stays can be reviewed.")
 
     today_iso = f"{(today or hotel_today()):%Y-%m-%d}"
     check_out = str(booking.get("checkOut") or "")
     invite_exists = messages_repo.message_exists(db, checkout_review_doc_id(booking_id))
-    if not invite_exists and (not check_out or check_out > today_iso):
+    if status != BookingStatus.CHECKED_OUT and not invite_exists and (not check_out or check_out > today_iso):
         raise ReviewError(400, "Reviews open on your check-out day.")
 
     record = {

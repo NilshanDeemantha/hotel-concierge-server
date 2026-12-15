@@ -9,6 +9,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from core.config import DINING_REQUEST_RETENTION, HOTEL_TIMEZONE
 from core.enums import Collection, DiningRequestStatus
 from core.errors import DiningError
+from dining import meal_plan
 from dining.constants import (
     ACTIVE_DINING_STATUSES,
     MAX_OPEN_PER_GUEST,
@@ -123,6 +124,15 @@ def create_request(
     if len(open_requests) >= MAX_OPEN_PER_GUEST:
         raise DiningError("You already have several dining requests waiting. Please wait for those first.")
 
+    coverage = meal_plan.preview_order_coverage(
+        db,
+        stay,
+        meal=order["meal"],
+        requested_for=schedule["requestedFor"],
+        total_lkr=order["totalLKR"],
+        candidate_doc_id=doc_id,
+    )
+
     request = {
         "uid": uid,
         "conversationId": conversation_id,
@@ -133,6 +143,9 @@ def create_request(
         "service": normalized_service,
         "items": order["items"],
         "totalLKR": order["totalLKR"],
+        "mealPlan": coverage["mealPlan"],
+        "includedInMealPlan": coverage["includedInMealPlan"],
+        "billableLKR": coverage["billableLKR"],
         "prepMinutes": schedule["prepMinutes"],
         "changeWindowMinutes": schedule["changeWindowMinutes"],
         "requestedFor": schedule["requestedFor"],
@@ -154,6 +167,7 @@ def create_request(
     except AlreadyExists:
         return {**ref.get().to_dict(), "alreadyRequested": True}
 
+    meal_plan.reconcile_booking_dining_coverage(db, stay)
     return request
 
 
@@ -197,10 +211,23 @@ def update_request(
             stay,
         )
 
+    coverage = meal_plan.preview_order_coverage(
+        db,
+        stay,
+        meal=order["meal"],
+        requested_for=schedule["requestedFor"],
+        total_lkr=order["totalLKR"],
+        candidate_doc_id=doc_id,
+        exclude_doc_id=doc_id,
+    )
+
     updates = {
         "service": normalized_service,
         "items": order["items"],
         "totalLKR": order["totalLKR"],
+        "mealPlan": coverage["mealPlan"],
+        "includedInMealPlan": coverage["includedInMealPlan"],
+        "billableLKR": coverage["billableLKR"],
         "prepMinutes": schedule["prepMinutes"],
         "changeWindowMinutes": schedule["changeWindowMinutes"],
         "requestedFor": schedule["requestedFor"],
@@ -210,6 +237,7 @@ def update_request(
         **updates,
         "updatedAt": firestore.SERVER_TIMESTAMP,
     })
+    meal_plan.reconcile_booking_dining_coverage(db, stay)
     return {**existing, **updates}
 
 
@@ -224,4 +252,7 @@ def cancel_request(db, *, uid: str, reference: str) -> dict:
         "cancelledAt": firestore.SERVER_TIMESTAMP,
         "updatedAt": firestore.SERVER_TIMESTAMP,
     })
+    stay = bookings_repo.get_booking(db, existing.get("bookingId") or "")
+    if stay:
+        meal_plan.reconcile_booking_dining_coverage(db, stay)
     return {**existing, "status": DiningRequestStatus.CANCELLED}

@@ -408,7 +408,32 @@ class BookingStatus(BaseStrEnum):
 
     PAYMENT_PENDING = "payment_pending"
     CONFIRMED = "confirmed"
+    CHECKED_IN = "checked_in"
+    CHECKED_OUT = "checked_out"
     CANCELLED = "cancelled"
+
+
+class GuestIdType(BaseStrEnum):
+    """Accepted government photo ID document types at front-desk check-in."""
+
+    NIC = "nic"
+    PASSPORT = "passport"
+    DRIVING_LICENSE = "driving_license"
+
+
+class FolioCategory(BaseStrEnum):
+    """Allowed front-desk incidental charge categories (excluding property damages)."""
+
+    MINIBAR = "minibar"
+    LAUNDRY = "laundry"
+    EXTRA_SERVICE = "extra_service"
+
+
+class FrontDeskPaymentMethod(BaseStrEnum):
+    """Payment methods accepted at reception when collecting incidental or extra dining charges."""
+
+    CASH = "cash"
+    CARD_POS = "card_pos"
 
 
 class CancelReason(BaseStrEnum):

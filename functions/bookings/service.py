@@ -75,7 +75,8 @@ def _enforce_guest_booking_caps(db, uid: str, current_booking_id: str) -> None:
     upcoming = [
         (bid, data)
         for bid, data in bookings_repo.list_guest_bookings(db, uid)
-        if data.get("checkOut", "") >= today_iso and data.get("status") != BookingStatus.CANCELLED
+        if data.get("checkOut", "") >= today_iso
+        and data.get("status") not in (BookingStatus.CANCELLED, BookingStatus.CHECKED_OUT)
     ]
     other_ids = {bid for bid, _ in upcoming} - {current_booking_id}
     if len(other_ids) >= MAX_UPCOMING_PER_GUEST:

@@ -16,6 +16,10 @@ def quote_for(found: dict) -> dict:
     status = found.get("status")
     if status == BookingStatus.PAYMENT_PENDING:
         return {"status": status, "refundLKR": 0, "note": "Nothing has been paid, so nothing is charged or refunded."}
+    if status == BookingStatus.CHECKED_IN:
+        raise BookingError("You have already checked in for this stay, so it cannot be cancelled here. Please speak with reception.")
+    if status == BookingStatus.CHECKED_OUT:
+        raise BookingError("This stay has already been completed, so it cannot be cancelled.")
     if status != BookingStatus.CONFIRMED:
         raise BookingError("This booking is not active, so there is nothing to cancel.")
 

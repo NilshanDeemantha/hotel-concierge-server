@@ -4,9 +4,15 @@ from bookings import messages as booking_messages
 from concierge.constants import DISH_PUBLIC_FIELDS
 from concierge.tools.guarded import ToolContext, guarded
 from core.errors import DiningError
-from dining import constants as dining_constants, service as dining_service, validation as dining_validation
+from dining import (
+    constants as dining_constants,
+    meal_plan as dining_meal_plan,
+    service as dining_service,
+    validation as dining_validation,
+)
 from repositories import menu_repo
 from utils.datetime_utils import format_hotel_clock, format_hotel_clock_and_date
+from utils.formatting import format_lkr
 
 
 def build_dining_tools(ctx: ToolContext) -> list:
@@ -109,6 +115,7 @@ def build_dining_tools(ctx: ToolContext) -> list:
                     current_time,
                     stay,
                 )
+                preview_dt = schedule["requestedFor"]
                 result["requestedFor"] = schedule["requestedForDisplay"]
                 result["prepStartAt"] = schedule["prepStartAtDisplay"]
                 result["changeCutoffTime"] = schedule["prepStartClock"]
@@ -118,10 +125,32 @@ def build_dining_tools(ctx: ToolContext) -> list:
                     f"before {schedule['prepStartClock']} (Sri Lanka time); after that, the restaurant will start preparing."
                 )
             else:
+                preview_dt = current_time
                 notes.append(
                     f"Ask what time they would like their {order['meal']} served "
                     f"(serving hours: {dining_constants.MEAL_HOURS[order['meal']]['served']}) and whether they want "
                     "room delivery or to dine at the restaurant."
+                )
+
+            coverage = dining_meal_plan.preview_order_coverage(
+                db,
+                stay,
+                meal=order["meal"],
+                requested_for=preview_dt,
+                total_lkr=order["totalLKR"],
+            )
+            result["mealPlan"] = coverage["mealPlan"]
+            result["mealPlanLabel"] = coverage["mealPlanLabel"]
+            result["includedInMealPlan"] = coverage["includedInMealPlan"]
+            result["billableLKR"] = coverage["billableLKR"]
+            if coverage["includedInMealPlan"]:
+                notes.append(
+                    f"This meal is included in the guest's {coverage['mealPlanLabel']} booking package (no extra charge at check-out)."
+                )
+            else:
+                notes.append(
+                    f"IMPORTANT: Clearly inform the guest before they confirm that {coverage['billingNote'].lower()}, "
+                    f"so {format_lkr(coverage['billableLKR'])} will be added to their stay bill to pay at check-out."
                 )
 
             if notes:
