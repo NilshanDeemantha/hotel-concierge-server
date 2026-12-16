@@ -6,9 +6,13 @@ service firebase.storage {
     // and only an image of at most 5 MB. The server checks the saved links point here.
     match /rooms/{roomId}/{file} {
       allow read: if true;
-      allow create: if request.auth != null && request.auth.token.get('admin', false) == true
+      allow create: if request.auth != null
+        && (request.auth.token.get('admin', false) == true
+          || ('permissions' in request.auth.token && request.auth.token.permissions is list && 'rooms.manage' in request.auth.token.permissions))
         && request.resource.contentType.matches('image/.*') && request.resource.size < 5 * 1024 * 1024;
-      allow delete: if request.auth != null && request.auth.token.get('admin', false) == true;
+      allow delete: if request.auth != null
+        && (request.auth.token.get('admin', false) == true
+          || ('permissions' in request.auth.token && request.auth.token.permissions is list && 'rooms.manage' in request.auth.token.permissions));
     }
     // Guest voice notes: a signed-in guest may upload only into their own folder, only audio of at most 5 MB
     // (MAX_VOICE_BYTES on the server), and never change or delete it. The guest and admins may play them.
@@ -20,6 +24,7 @@ service firebase.storage {
         && request.auth.token.get('admin', false) != true
         && request.auth.token.get('restaurant', false) != true
         && request.auth.token.get('roomService', false) != true
+        && (!('permissions' in request.auth.token) || request.auth.token.permissions.size() == 0)
         && request.resource.contentType.matches('audio/.*') && request.resource.size <= 5 * 1024 * 1024;
     }
   }

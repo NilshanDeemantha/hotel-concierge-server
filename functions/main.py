@@ -22,9 +22,13 @@ options.set_global_options(
 from admin.endpoints import (  # noqa: E402
     admin_archive_conversation,
     admin_hand_back,
+    admin_invite_staff,
+    admin_list_access,
+    admin_revoke_invite,
     admin_save_room,
     admin_send_message,
     admin_set_availability,
+    admin_update_user_access,
 )
 from concierge.handlers.answer_message import answer  # noqa: E402
 from concierge.handlers.archive_conversations import archive_checked_out_conversations  # noqa: E402
@@ -46,6 +50,10 @@ __all__ = [
     "admin_send_message",
     "admin_hand_back",
     "admin_archive_conversation",
+    "admin_list_access",
+    "admin_invite_staff",
+    "admin_update_user_access",
+    "admin_revoke_invite",
     "stripe_webhook",
     "expire_unpaid_bookings",
     "send_checkin_day_reminders",
