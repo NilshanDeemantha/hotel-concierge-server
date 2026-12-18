@@ -78,7 +78,7 @@ def _send_invite_email(email: str, roles: list[str], permissions: list[str], inv
     try:
         from mail import config as mail_config
 
-        if not mail_config.MAIL_FROM.value:
+        if not mail_config.SMTP_LOGIN.value or not mail_config.SMTP_PASSWORD.value:
             return False
         mail_sender.send(to=email, subject=subject, text=body)
         return True

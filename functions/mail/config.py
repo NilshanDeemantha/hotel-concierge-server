@@ -2,12 +2,12 @@
 
 from firebase_functions.params import SecretParam
 
-# Gmail SMTP (500 emails/day). Set SMTP_LOGIN & MAIL_FROM to the Gmail address and SMTP_PASSWORD to an app password.
+# Gmail SMTP (500 emails/day). Set SMTP_LOGIN to the Gmail address and SMTP_PASSWORD to an app password.
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587  # STARTTLS
 SMTP_TIMEOUT_SECONDS = 15
+MAIL_FROM = "thambilibay@gmail.com"
 
 SMTP_LOGIN = SecretParam("SMTP_LOGIN")
 SMTP_PASSWORD = SecretParam("SMTP_PASSWORD")
-MAIL_FROM = SecretParam("MAIL_FROM")  # A sender address the provider has verified.
-SECRETS = [SMTP_LOGIN, SMTP_PASSWORD, MAIL_FROM]
+SECRETS = [SMTP_LOGIN, SMTP_PASSWORD]

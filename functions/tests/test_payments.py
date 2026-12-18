@@ -514,7 +514,7 @@ def test_set_payment_status_updates_every_payment_message_of_the_booking_and_nev
 
 @pytest.fixture
 def mail_env(monkeypatch):
-    for name, value in (("SMTP_LOGIN", "login"), ("SMTP_PASSWORD", "key"), ("MAIL_FROM", "bookings@example.com")):
+    for name, value in (("SMTP_LOGIN", "login"), ("SMTP_PASSWORD", "key")):
         monkeypatch.setenv(name, value)
 
 
@@ -542,7 +542,7 @@ def test_paying_emails_the_guest_one_confirmation_with_stripes_receipt_pdf(world
     smtp.return_value.__enter__.return_value.login.assert_called_once_with("login", "key")
     [message] = sent_messages(smtp)
     assert message["To"] == "amara@example.com" and message["Subject"] == "Booking confirmed: TB-AAAAAA, Thambili Bay Hotel"
-    assert message["From"] == "Thambili Bay Hotel <bookings@example.com>"
+    assert message["From"] == "Thambili Bay Hotel <thambilibay@gmail.com>"
     body = message.get_body(("plain",)).get_content()
     assert "Dear Amara," in body and "Room: Ocean Breeze (Deluxe Room), room 202" in body and "Total paid: LKR 96,000" in body
     assert "Your receipt is attached." in body
