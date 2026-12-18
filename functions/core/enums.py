@@ -38,6 +38,7 @@ class Collection(BaseStrEnum):
     STRIPE_EVENTS = "stripeEvents"
     REVIEWS = "reviews"
     SIGNUP_LINKS = "signupLinks"
+    STAFF_INVITES = "staffInvites"
 
 
 class RoomType(BaseStrEnum):
@@ -511,6 +512,36 @@ class UserRole(BaseStrEnum):
 
     ADMIN = "admin"
     RESTAURANT = "restaurant"
+    ROOM_SERVICE = "roomService"
+
+
+class Permission(BaseStrEnum):
+    """Granular operational permissions assignable separately from base roles."""
+
+    CONVERSATIONS_MANAGE = "conversations.manage"
+    BOOKINGS_MANAGE = "bookings.manage"
+    PAYMENTS_VIEW = "payments.view"
+    DINING_MANAGE = "dining.manage"
+    ROOMS_MANAGE = "rooms.manage"
+    ROOM_SERVICE_CHARGES = "room_service.charges"
+    ACCESS_MANAGE = "access.manage"
+
+
+ROLE_DEFAULT_PERMISSIONS: dict[UserRole, tuple[Permission, ...]] = {
+    UserRole.ADMIN: tuple(Permission),
+    UserRole.RESTAURANT: (Permission.DINING_MANAGE,),
+    UserRole.ROOM_SERVICE: (Permission.ROOM_SERVICE_CHARGES,),
+}
+
+
+def is_staff_claims(claims: dict | None) -> bool:
+    """Returns True when `claims` carries any internal staff role or granular staff permission."""
+    if not claims:
+        return False
+    if any(claims.get(role.value) is True for role in UserRole):
+        return True
+    perms = claims.get("permissions")
+    return isinstance(perms, list) and len(perms) > 0
 
 
 class DiningRequestStatus(BaseStrEnum):

@@ -59,7 +59,11 @@ def test_send_message_requires_a_valid_token(verify, add):
 @patch("concierge.handlers.send_message.chat.add_user_message")
 @patch("core.http.auth.verify_id_token")
 def test_send_message_rejects_internal_staff_roles(verify, add):
-    for claims in [{"uid": "uid-1", "admin": True}, {"uid": "uid-1", "restaurant": True}]:
+    for claims in [
+        {"uid": "uid-1", "admin": True},
+        {"uid": "uid-1", "restaurant": True},
+        {"uid": "uid-1", "roomService": True},
+    ]:
         verify.return_value = claims
         response = post({"text": "hi"})
         assert response.status_code == 403
