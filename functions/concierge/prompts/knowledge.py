@@ -57,12 +57,11 @@ HOTEL = {
     },
     HotelTopic.CONTACT_AND_TIMES: {
         "address": "12 Beach Road, Galle 80000, Sri Lanka",
-        "phone": "+94 91 000 0000",
-        "email": "reception@thambilibay.example",
+        "phone": "+94 71 774 9582",
+        "email": "thambilibay@gmail.com",
         "check_in": "From 2:00 pm",
         "check_out": "Until 11:00 am",
         "reception": "Open 24 hours",
-        "note": "The hotel is fictional, so the phone number and email are placeholders.",
     },
     HotelTopic.CANCELLATION_AND_REFUNDS: {
         "policy": policy.POLICY,

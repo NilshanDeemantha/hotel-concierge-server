@@ -2,8 +2,8 @@
 
 from firebase_functions.params import SecretParam
 
-# Brevo's free plan sends 300 emails a day. For Gmail use smtp.gmail.com with an app password instead.
-SMTP_HOST = "smtp-relay.brevo.com"
+# Gmail SMTP (500 emails/day). Set SMTP_LOGIN & MAIL_FROM to the Gmail address and SMTP_PASSWORD to an app password.
+SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587  # STARTTLS
 SMTP_TIMEOUT_SECONDS = 15
 
