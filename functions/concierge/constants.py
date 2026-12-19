@@ -34,8 +34,8 @@ ARCHIVE_AFTER_CHECKOUT_DAYS = 2
 # Request limits and human-like Cloud Tasks dispatch delay window (seconds).
 # 1000 UTF-8 characters can occupy up to 4 bytes each, plus JSON envelope overhead.
 SEND_MESSAGE_MAX_BODY_BYTES = 4400
-MIN_DELAY_SECONDS = 2
-MAX_DELAY_SECONDS = 6
+MIN_DELAY_SECONDS = 90
+MAX_DELAY_SECONDS = 150
 
 # Escalation settings and hand-back / unarchive reset fields.
 MAX_REASON_CHARS = 200
