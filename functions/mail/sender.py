@@ -11,12 +11,12 @@ from mail import config
 
 def send(to: str, subject: str, text: str, attachments: list[tuple[str, bytes]] | None = None) -> None:
     """Sends the email; skips it when mail is not configured (local runs and tests have no secrets)."""
-    if not config.MAIL_FROM.value:
+    if not config.SMTP_LOGIN.value or not config.SMTP_PASSWORD.value:
         print("mail is not configured: email skipped")
         return
 
     message = EmailMessage()
-    message["From"] = formataddr((HOTEL_NAME, config.MAIL_FROM.value))
+    message["From"] = formataddr((HOTEL_NAME, config.MAIL_FROM))
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text)
