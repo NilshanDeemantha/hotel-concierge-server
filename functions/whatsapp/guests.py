@@ -7,7 +7,7 @@ from google.api_core.exceptions import AlreadyExists
 
 from concierge.runtime import chat
 from core.config import MAX_GUEST_NAME_CHARS
-from core.enums import Collection, MessageChannel
+from core.enums import Collection, MessageChannel, is_staff_claims
 from repositories import messages_repo, users_repo
 from utils.text_utils import clean_single_line
 from whatsapp.constants import DEFAULT_GUEST_NAME, INVITE_TEXT
@@ -25,7 +25,7 @@ def find_or_create_guest(db, wa_id: str, profile_name: str) -> dict | None:
         users_repo.create_user_profile_and_conversation(db, user.uid, name=name, phone=phone)
 
     claims = user.custom_claims or {}
-    if claims.get("admin") is True or claims.get("restaurant") is True:
+    if is_staff_claims(claims):
         return None
 
     conversation_ref = messages_repo.ensure_conversation_ref(db, user.uid)

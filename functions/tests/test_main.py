@@ -29,6 +29,10 @@ ADMIN_FUNCTIONS = {
     "admin_send_message": "admin.staff_message.send_staff_message",
     "admin_hand_back": "admin.hand_back.hand_back",
     "admin_archive_conversation": "admin.archive.set_archived",
+    "admin_list_access": "admin.access.list_access",
+    "admin_invite_staff": "admin.access.invite_staff",
+    "admin_update_user_access": "admin.access.update_user_access",
+    "admin_revoke_invite": "admin.access.revoke_invite",
 }
 
 

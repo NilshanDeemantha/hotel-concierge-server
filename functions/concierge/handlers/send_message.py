@@ -6,6 +6,7 @@ from concierge.constants import SEND_MESSAGE_MAX_BODY_BYTES as MAX_BODY_BYTES, V
 from concierge.handlers.answer_message import enqueue_answer
 from concierge.runtime import chat, voice
 from core.config import POST_ONLY_CORS
+from core.enums import is_staff_claims
 from core.errors import ChatError
 from core.http import run_post_endpoint, verify_bearer_claims
 
@@ -16,7 +17,7 @@ def send_message(req: https_fn.Request) -> https_fn.Response:
 
     def handle() -> tuple[dict, int]:
         claims = verify_bearer_claims(req, error_cls=ChatError)
-        if claims.get("admin") is True or claims.get("restaurant") is True:
+        if is_staff_claims(claims):
             raise ChatError(403, "Xenia guest chat is not available for internal staff accounts.")
         uid = claims["uid"]
         data = req.get_json(silent=True)

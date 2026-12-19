@@ -35,6 +35,7 @@ def test_validate_cleans_input():
         "email": "nimal@example.com",
         "password": "correct-horse",
         "invite": "",
+        "staffInvite": "",
     }
 
 
