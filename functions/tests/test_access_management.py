@@ -4,8 +4,11 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import flask
 import pytest
+from werkzeug.test import EnvironBuilder
 
+import main
 from admin import access
 from core.enums import Collection, Permission, UserRole, is_staff_claims
 from core.errors import AdminError, SignupError
@@ -216,7 +219,7 @@ def test_update_user_access_separates_roles_and_permissions_and_blocks_self_lock
 
     # Self-lockout guard
     with pytest.raises(AdminError) as self_err:
-        access.update_user_access(db, {"uid": "admin-1", "roles": [], "permissions": []}, actor_uid="admin-1")
+        access.update_user_access(db, {"uid": "admin-1", "roles": [], "permissions": []}, actor_uid="admin-1", actor_is_admin=True)
     assert self_err.value.status == 400
 
     # Granting separate permissions without changing role
@@ -228,6 +231,7 @@ def test_update_user_access_separates_roles_and_permissions_and_blocks_self_lock
             "permissions": [Permission.BOOKINGS_MANAGE.value, Permission.ROOMS_MANAGE.value],
         },
         actor_uid="admin-1",
+        actor_is_admin=True,
     )
     assert updated["roles"] == ["roomService"]
     assert updated["permissions"] == ["bookings.manage", "rooms.manage"]
@@ -237,3 +241,79 @@ def test_update_user_access_separates_roles_and_permissions_and_blocks_self_lock
     }
     assert "staff-2" in revoked_uids
     assert db.docs[f"{Collection.USERS}/staff-2"]["permissions"] == ["bookings.manage", "rooms.manage"]
+
+
+ADMIN = {"uid": "admin-1", "admin": True}
+ACCESS_MANAGER = {"uid": "manager-1", "permissions": ["access.manage"]}
+
+
+@pytest.fixture
+def access_api(monkeypatch):
+    """Calls the real access endpoints as a given signed-in user, with Firebase Auth and Firestore faked."""
+    db = FakeFirestore()
+    users = {
+        "admin-1": _FakeAuthUser("admin-1", "admin@thambilibay.example", custom_claims={"admin": True}),
+        "admin-2": _FakeAuthUser("admin-2", "admin2@thambilibay.example", custom_claims={"admin": True}),
+        "manager-1": _FakeAuthUser("manager-1", "manager@thambilibay.example", custom_claims={"permissions": ["access.manage"]}),
+        "staff-2": _FakeAuthUser("staff-2", "staff2@thambilibay.example", custom_claims={"roomService": True}),
+    }
+
+    def no_such_email(_email):
+        raise _UserNotFoundError()
+
+    monkeypatch.setattr(access.auth, "UserNotFoundError", _UserNotFoundError, raising=False)
+    monkeypatch.setattr(access.auth, "get_user", lambda uid: users[uid])
+    monkeypatch.setattr(access.auth, "get_user_by_email", no_such_email)
+    monkeypatch.setattr(access.auth, "set_custom_user_claims", lambda uid, claims: setattr(users[uid], "custom_claims", claims or {}))
+    monkeypatch.setattr(access.auth, "revoke_refresh_tokens", lambda _uid: None)
+    monkeypatch.setattr(staff_invites, "_send_invite_email", lambda *_a, **_kw: True)
+
+    def call(name: str, actor: dict, body: dict) -> int:
+        environ = EnvironBuilder(method="POST", json=body, headers={"Authorization": "Bearer good"}).get_environ()
+        with (
+            patch("core.http.auth.verify_id_token", return_value=actor),
+            patch("admin.endpoints.firestore.client", return_value=db),
+            flask.Flask(__name__).request_context(environ),
+        ):
+            return getattr(main, name)(flask.request).status_code
+
+    return SimpleNamespace(call=call, claims=lambda uid: users[uid].custom_claims, docs=db.docs)
+
+
+@pytest.mark.parametrize("target", ["manager-1", "staff-2"])
+def test_access_manager_cannot_grant_the_admin_role(access_api, target):
+    before = access_api.claims(target)
+    body = {"uid": target, "roles": ["admin"], "permissions": ["access.manage"]}
+    assert access_api.call("admin_update_user_access", ACCESS_MANAGER, body) == 403
+    assert access_api.claims(target) == before
+    assert access_api.docs == {}
+
+
+def test_access_manager_cannot_remove_the_admin_role(access_api):
+    body = {"uid": "admin-2", "roles": [], "permissions": []}
+    assert access_api.call("admin_update_user_access", ACCESS_MANAGER, body) == 403
+    assert access_api.claims("admin-2") == {"admin": True}
+
+
+def test_access_manager_cannot_invite_an_admin(access_api):
+    body = {"email": "new@thambilibay.example", "roles": ["admin"], "permissions": []}
+    assert access_api.call("admin_invite_staff", ACCESS_MANAGER, body) == 403
+    assert access_api.docs == {}
+
+
+def test_access_manager_can_still_manage_other_staff(access_api):
+    body = {"uid": "staff-2", "roles": ["restaurant"], "permissions": []}
+    assert access_api.call("admin_update_user_access", ACCESS_MANAGER, body) == 200
+    assert access_api.claims("staff-2") == {"restaurant": True}
+    invite = {"email": "new@thambilibay.example", "roles": ["restaurant"], "permissions": []}
+    assert access_api.call("admin_invite_staff", ACCESS_MANAGER, invite) == 200
+
+
+def test_admin_can_grant_remove_and_invite_admins(access_api):
+    grant = {"uid": "staff-2", "roles": ["admin"], "permissions": []}
+    assert access_api.call("admin_update_user_access", ADMIN, grant) == 200
+    assert access_api.claims("staff-2") == {"admin": True}
+    assert access_api.call("admin_update_user_access", ADMIN, {**grant, "uid": "admin-2", "roles": []}) == 200
+    assert access_api.claims("admin-2") == {}
+    invite = {"email": "new@thambilibay.example", "roles": ["admin"], "permissions": []}
+    assert access_api.call("admin_invite_staff", ADMIN, invite) == 200
