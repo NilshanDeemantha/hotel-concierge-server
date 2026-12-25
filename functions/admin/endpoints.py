@@ -48,6 +48,7 @@ def admin_invite_staff(req: https_fn.Request) -> https_fn.Response:
             firestore.client(),
             body,
             actor_uid=claims["uid"],
+            actor_is_admin=claims.get("admin") is True,
             actor_email=str(claims.get("email") or ""),
         ),
         permission=Permission.ACCESS_MANAGE.value,
@@ -62,6 +63,7 @@ def admin_update_user_access(req: https_fn.Request) -> https_fn.Response:
             firestore.client(),
             body,
             actor_uid=claims["uid"],
+            actor_is_admin=claims.get("admin") is True,
         ),
         permission=Permission.ACCESS_MANAGE.value,
     )
