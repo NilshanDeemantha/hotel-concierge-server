@@ -92,13 +92,15 @@ def list_access(db) -> dict:
     return {"users": users, "invites": invites}
 
 
-def invite_staff(db, body: dict, *, actor_uid: str, actor_email: str = "") -> dict:
+def invite_staff(db, body: dict, *, actor_uid: str, actor_is_admin: bool, actor_email: str = "") -> dict:
     """Issues a one-time role+permissions sign-up invite link and emails it to the recipient."""
     email = body.get("email", "")
     if not isinstance(email, str):
         raise AdminError(400, "email must be text.")
     roles = normalize_roles(body.get("roles", []))
     permissions = normalize_permissions(body.get("permissions", []))
+    if UserRole.ADMIN.value in roles and not actor_is_admin:
+        raise AdminError(403, "Only an admin can invite another admin.")
     return issue_staff_invite(
         db,
         email=email,
@@ -109,7 +111,7 @@ def invite_staff(db, body: dict, *, actor_uid: str, actor_email: str = "") -> di
     )
 
 
-def update_user_access(db, body: dict, *, actor_uid: str) -> dict:
+def update_user_access(db, body: dict, *, actor_uid: str, actor_is_admin: bool) -> dict:
     """Updates a user's `roles` and `permissions` custom claims independently and syncs `users/{uid}`."""
     uid = body.get("uid", "")
     if not isinstance(uid, str) or not uid.strip():
@@ -128,6 +130,8 @@ def update_user_access(db, body: dict, *, actor_uid: str) -> dict:
         raise AdminError(400, "You cannot remove your own admin or access management permission.")
 
     claims = dict(user.custom_claims or {})
+    if not actor_is_admin and (UserRole.ADMIN.value in roles or claims.get(UserRole.ADMIN.value)):
+        raise AdminError(403, "Only an admin can change admin access.")
     for role in UserRole.values():
         claims.pop(role, None)
     for role in roles:
