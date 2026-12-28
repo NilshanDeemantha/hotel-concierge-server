@@ -34,6 +34,7 @@ ADMIN_FUNCTIONS = {
     "admin_update_user_access": "admin.access.update_user_access",
     "admin_revoke_invite": "admin.access.revoke_invite",
     "admin_review_cleaning": "cleaning.service.review_cleaning",
+    "admin_assign_cleaning": "cleaning.service.assign_cleaning",
 }
 
 

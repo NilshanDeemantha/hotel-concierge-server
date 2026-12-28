@@ -12,7 +12,7 @@ service cloud.firestore {
     //   `menuItems` and `diningRequests` for the kitchen dashboard, and cannot access Xenia guest chat
     //   (`conversations` or `messages`) or any other private collection.
     // - A signed-in room service staff member (`roomService` claim or `room_service.charges` permission) may read
-    //   `roomCleanings` and `bookings`, and update `folioItems` (minibar, laundry, and room/extra service charges) on `checked_in`
+    //   `roomCleanings`, `cleaningAssignments` and `bookings`, and update `folioItems` (minibar, laundry, and room/extra service charges) on `checked_in`
     //   bookings (see validRoomServiceFolioUpdate), and cannot check guests in/out or access Xenia guest chat
     //   (`conversations` or `messages`), `payments`, `users`, `diningRequests`, or any other private collection.
     // - A signed-in admin (`admin` claim) may read every conversation, every message, every guest profile in `users`,
@@ -292,6 +292,10 @@ service cloud.firestore {
     // Room cleaning submissions (ticked checklist, who, when, and where the video is), written by the server
     // (`submit_cleaning`, `admin_review_cleaning`); admins and room service staff may read them, nobody may change them.
     match /roomCleanings/{id} {
+      allow read: if isAdmin() || isRoomService() || hasPermission('room_service.charges');
+    }
+    // Who cleans which room next (document id = room id), written by the server (`admin_assign_cleaning`).
+    match /cleaningAssignments/{roomId} {
       allow read: if isAdmin() || isRoomService() || hasPermission('room_service.charges');
     }
     match /{document=**} {

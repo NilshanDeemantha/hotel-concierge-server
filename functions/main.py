@@ -21,6 +21,7 @@ options.set_global_options(
 # Imports stay below set_global_options because Firebase decorators capture global options at definition time.
 from admin.endpoints import (  # noqa: E402
     admin_archive_conversation,
+    admin_assign_cleaning,
     admin_hand_back,
     admin_invite_staff,
     admin_list_access,
@@ -57,6 +58,7 @@ __all__ = [
     "admin_update_user_access",
     "admin_revoke_invite",
     "admin_review_cleaning",
+    "admin_assign_cleaning",
     "submit_cleaning",
     "stripe_webhook",
     "expire_unpaid_bookings",

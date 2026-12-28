@@ -173,6 +173,7 @@ A new PDF uploaded the same way keeps the same link.
 
 Room service staff tick a checklist (`CleaningTask` in `core/enums.py`, also in the web app), film the room for 30 seconds to 2 minutes, and submit both. The browser uploads the video straight to Storage, to `cleaning/<uid>/<videoId>`; then `submit_cleaning` checks it and saves `roomCleanings/<videoId>`. An admin watches the video and approves it or sends it back with a note (`admin_review_cleaning`); a room that was sent back needs a new video.
 
+- An admin can assign a room to one staff member (`admin_assign_cleaning`, saved as `cleaningAssignments/<roomId>`). It only decides whose list the room is on: anyone in room service may still clean it. Approving the cleaning ends the assignment; sending it back keeps it.
 - One video makes one submission. Nobody can edit or delete a submission from a browser.
 - Only admins may view the videos (`storage.rules`), because they can show guests' belongings.
 - The server checks that the file is a video of at most 50 MB. It cannot check how long the video is: `durationSeconds` is what the page measured, so the admin should look at the real length when watching.
@@ -196,6 +197,7 @@ Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`
 | `POST /admin_set_availability` | Admin. Sets a room's status for a range of nights. JSON body: `roomId`, `from` and `to` (`YYYY-MM-DD`, `to` is the end date and is not included, at most 60 nights), `status` (`booked`, `blocked` or `free`), `note` (optional, up to 200 characters). |
 | `POST /admin_send_message` | Admin. Saves a staff reply in a guest's conversation, which the guest's chat shows live. JSON body: `conversationId`, `text` (1 to 1000 characters). Saved with the role `staff`; 404 if the conversation does not exist. |
 | `POST /submit_cleaning` | Room service staff or admin. Saves a cleaned room. JSON body: `roomId` (an active room), `videoId` (the uploaded file's name), `checklist` (every item), `durationSeconds` (30 to 120). 409 if the video was already used. |
+| `POST /admin_assign_cleaning` | Admin only. Gives a room's next cleaning to one staff member. JSON body: `roomId` (an active room), `uid` (someone in room service, or `null` for nobody). |
 | `POST /admin_review_cleaning` | Admin only. JSON body: `cleaningId`, `approved` (`true` or `false`), `note` (up to 300 characters, needed when not approved). 409 if it was already checked. |
 
 The `admin_*` endpoints need the Firebase ID token of an admin account as `Authorization: Bearer <token>`. They answer 401 without a valid token and 403 for an account that is not an admin.
