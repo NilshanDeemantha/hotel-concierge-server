@@ -169,6 +169,20 @@ gcloud storage cp thambili-bay-spa-menu.pdf gs://thambili-bay-concierge.firebase
 
 A new PDF uploaded the same way keeps the same link.
 
+## Room cleaning
+
+Room service staff tick a checklist (`CleaningTask` in `core/enums.py`, also in the web app), film the room for 30 seconds to 2 minutes, and submit both. The browser uploads the video straight to Storage, to `cleaning/<uid>/<videoId>`; then `submit_cleaning` checks it and saves `roomCleanings/<videoId>`. An admin watches the video and approves it or sends it back with a note (`admin_review_cleaning`); a room that was sent back needs a new video.
+
+- One video makes one submission. Nobody can edit or delete a submission from a browser.
+- Only admins may view the videos (`storage.rules`), because they can show guests' belongings.
+- The server checks that the file is a video of at most 50 MB. It cannot check how long the video is: `durationSeconds` is what the page measured, so the admin should look at the real length when watching.
+
+Videos are deleted after 30 days by a rule on the bucket; the record stays. The release does not set that rule. Run this once, and again if the file changes (it replaces all delete rules on the bucket):
+
+```bash
+gcloud storage buckets update gs://thambili-bay-concierge.firebasestorage.app --lifecycle-file=storage.lifecycle.json
+```
+
 ## Endpoints
 
 Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`
@@ -181,6 +195,8 @@ Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`
 | `POST /admin_save_room` | Admin. Creates a room, or updates it when `id` is given. JSON body: `number` (1 to 10 letters, digits or dashes, unique), `type` (`Standard Room`, `Deluxe Room`, `Deluxe Suite`, `Premium Room`, `Premium Suite`, `Luxury Room`, `Luxury Suite`, `Family Suite` or `Villa`), `active` (optional, `true` or `false`, default `true`), `id` (optional, the room to update; 404 if it does not exist). |
 | `POST /admin_set_availability` | Admin. Sets a room's status for a range of nights. JSON body: `roomId`, `from` and `to` (`YYYY-MM-DD`, `to` is the end date and is not included, at most 60 nights), `status` (`booked`, `blocked` or `free`), `note` (optional, up to 200 characters). |
 | `POST /admin_send_message` | Admin. Saves a staff reply in a guest's conversation, which the guest's chat shows live. JSON body: `conversationId`, `text` (1 to 1000 characters). Saved with the role `staff`; 404 if the conversation does not exist. |
+| `POST /submit_cleaning` | Room service staff or admin. Saves a cleaned room. JSON body: `roomId` (an active room), `videoId` (the uploaded file's name), `checklist` (every item), `durationSeconds` (30 to 120). 409 if the video was already used. |
+| `POST /admin_review_cleaning` | Admin only. JSON body: `cleaningId`, `approved` (`true` or `false`), `note` (up to 300 characters, needed when not approved). 409 if it was already checked. |
 
 The `admin_*` endpoints need the Firebase ID token of an admin account as `Authorization: Bearer <token>`. They answer 401 without a valid token and 403 for an account that is not an admin.
 
@@ -217,7 +233,7 @@ python3.13 -m venv venv
 
 ## Run locally with the emulators
 
-Runs Authentication, Firestore and the functions on your machine. Nothing touches the live project. Needs Java 21 or newer.
+Runs Authentication, Firestore, Storage and the functions on your machine. Nothing touches the live project. Needs Java 21 or newer.
 
 ```bash
 firebase emulators:start --project thambili-bay-concierge

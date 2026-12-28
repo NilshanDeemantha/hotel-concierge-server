@@ -9,10 +9,10 @@ from core.errors import AdminError
 from core.http import parse_json_object, run_post_endpoint, verify_bearer_claims
 
 
-def require_admin(req: https_fn.Request, *, permission: str | None = None) -> dict:
-    """Verifies the Bearer ID token (with revocation check) and enforces `admin` or `permission`."""
+def require_admin(req: https_fn.Request, *, permission: str | None = None, role: str | None = None) -> dict:
+    """Verifies the Bearer ID token (with revocation check) and enforces `admin`, the staff `role`, or `permission`."""
     claims = verify_bearer_claims(req, check_revoked=True, error_cls=AdminError)
-    if claims.get("admin") is True:
+    if claims.get("admin") is True or (role and claims.get(role) is True):
         return claims
     perms = claims.get("permissions")
     if permission and isinstance(perms, list) and permission in perms:
@@ -33,14 +33,15 @@ def run(req: https_fn.Request, handler: Callable[[dict], dict], *, permission: s
 
 def run_with_actor(
     req: https_fn.Request,
-    handler: Callable[[dict, dict], dict],
+    handler: Callable[[dict, dict], tuple[dict, int] | dict],
     *,
     permission: str | None = None,
+    role: str | None = None,
 ) -> https_fn.Response:
     """Executes an admin POST handler, passing verified actor `claims` alongside the parsed JSON body."""
 
     def handle() -> dict:
-        claims = require_admin(req, permission=permission)
+        claims = require_admin(req, permission=permission, role=role)
         body = parse_json_object(req, allow_empty=True)
         return handler(body, claims)
 

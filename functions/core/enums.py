@@ -39,6 +39,7 @@ class Collection(BaseStrEnum):
     REVIEWS = "reviews"
     SIGNUP_LINKS = "signupLinks"
     STAFF_INVITES = "staffInvites"
+    ROOM_CLEANINGS = "roomCleanings"
 
 
 class RoomType(BaseStrEnum):
@@ -551,6 +552,27 @@ class DiningRequestStatus(BaseStrEnum):
     PREPARING = "preparing"
     SERVED = "served"
     CANCELLED = "cancelled"
+
+
+class CleaningTask(BaseStrEnum):
+    """Room cleaning checklist; every item must be ticked (must match CLEANING_CHECKLIST in hotel-concierge-web)."""
+
+    BED = "bed"
+    BATHROOM = "bathroom"
+    TOWELS = "towels"
+    FLOOR = "floor"
+    SURFACES = "surfaces"
+    RUBBISH = "rubbish"
+    MINIBAR = "minibar"
+    APPLIANCES = "appliances"
+
+
+class CleaningStatus(BaseStrEnum):
+    """Lifecycle states of a `roomCleanings` document."""
+
+    SUBMITTED = "submitted"
+    APPROVED = "approved"
+    SENT_BACK = "sent_back"
 
 
 class MessageRole(BaseStrEnum):

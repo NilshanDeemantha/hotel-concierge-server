@@ -1,7 +1,7 @@
 """Firebase Cloud Functions entry point.
 
 Every function listed in `__all__` is discovered and deployed by the Firebase CLI.
-Domain implementations live under `users/`, `concierge/`, `bookings/`, `dining/`, `payments/`, `admin/`, and `whatsapp/`.
+Domain implementations live under `users/`, `concierge/`, `bookings/`, `dining/`, `payments/`, `admin/`, `cleaning/`, and `whatsapp/`.
 """
 
 import firebase_admin
@@ -24,12 +24,14 @@ from admin.endpoints import (  # noqa: E402
     admin_hand_back,
     admin_invite_staff,
     admin_list_access,
+    admin_review_cleaning,
     admin_revoke_invite,
     admin_save_room,
     admin_send_message,
     admin_set_availability,
     admin_update_user_access,
 )
+from cleaning.handlers import submit_cleaning  # noqa: E402
 from concierge.handlers.answer_message import answer  # noqa: E402
 from concierge.handlers.archive_conversations import archive_checked_out_conversations  # noqa: E402
 from concierge.handlers.checkin_reminder import send_checkin_day_reminders  # noqa: E402
@@ -54,6 +56,8 @@ __all__ = [
     "admin_invite_staff",
     "admin_update_user_access",
     "admin_revoke_invite",
+    "admin_review_cleaning",
+    "submit_cleaning",
     "stripe_webhook",
     "expire_unpaid_bookings",
     "send_checkin_day_reminders",
