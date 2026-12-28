@@ -11,7 +11,7 @@ from concierge.tools.spa_tools import build_spa_tools
 
 # WhatsApp books rooms and shows the menu (to help pick a meal plan) and the spa menu: no dining orders, and no cancelling
 # (the chat closes once a booking is paid).
-WHATSAPP_BOOKING_TOOLS = ("create_booking", "send_payment_link")
+WHATSAPP_BOOKING_TOOLS = ("create_booking", "send_payment_link", "update_room_request")
 WHATSAPP_DINING_TOOLS = ("send_menu", "list_menu_dishes")
 
 

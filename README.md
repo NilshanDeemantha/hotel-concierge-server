@@ -169,12 +169,17 @@ gcloud storage cp thambili-bay-spa-menu.pdf gs://thambili-bay-concierge.firebase
 
 A new PDF uploaded the same way keeps the same link.
 
+## Room requests
+
+What a guest wants ready in the room (an extra bed, a baby cot) is kept on the booking as `roomRequests`, up to 10 short texts. Two ways to add or remove one: admins and front desk on the Bookings page (`admin_change_room_request`), and Xenia with her `update_room_request` tool when the guest asks in the chat, also on WhatsApp. Room service staff see the requests of the guest who is staying and of the next paid booking, and must tick them when they clean the room. A request adds no charge. For an extra bed, Xenia also calls `escalate_to_staff`, so a person can agree the price.
+
 ## Room cleaning
 
-Room service staff tick a checklist (`CleaningTask` in `core/enums.py`, also in the web app), film the room for 30 seconds to 2 minutes, and submit both. The browser uploads the video straight to Storage, to `cleaning/<uid>/<videoId>`; then `submit_cleaning` checks it and saves `roomCleanings/<videoId>`. An admin watches the video and approves it or sends it back with a note (`admin_review_cleaning`); a room that was sent back needs a new video.
+Room service staff tick a checklist (`CleaningTask` in `core/enums.py`, also in the web app), film the room for 30 seconds to 2 minutes, and submit both. The browser uploads the video straight to Storage, to `cleaning/<uid>/<videoId>`; then `submit_cleaning` checks it and saves `roomCleanings/<videoId>`. There is no approval step: the record is kept as proof of how the room was left, and admins can watch the video if a guest complains.
 
-- An admin can assign a room to one staff member (`admin_assign_cleaning`, saved as `cleaningAssignments/<roomId>`). It only decides whose list the room is on: anyone in room service may still clean it. Approving the cleaning ends the assignment; sending it back keeps it.
-- One video makes one submission. Nobody can edit or delete a submission from a browser.
+- An admin can assign a room to one staff member (`admin_assign_cleaning`, saved as `cleaningAssignments/<roomId>`). It only decides whose list the room is on: anyone in room service may still clean it. Sending the cleaning ends the assignment.
+- The record keeps the booking the room was made ready for (reference and guest name) and the guest's room requests, which must all be ticked. If a request is added while the room is being cleaned, `submit_cleaning` answers 409 and the page shows the new list.
+- One video makes one record. Nobody can edit or delete a record from a browser.
 - Only admins may view the videos (`storage.rules`), because they can show guests' belongings.
 - The server checks that the file is a video of at most 50 MB. It cannot check how long the video is: `durationSeconds` is what the page measured, so the admin should look at the real length when watching.
 
@@ -196,9 +201,9 @@ Base URL: `https://asia-south1-thambili-bay-concierge.cloudfunctions.net`
 | `POST /admin_save_room` | Admin. Creates a room, or updates it when `id` is given. JSON body: `number` (1 to 10 letters, digits or dashes, unique), `type` (`Standard Room`, `Deluxe Room`, `Deluxe Suite`, `Premium Room`, `Premium Suite`, `Luxury Room`, `Luxury Suite`, `Family Suite` or `Villa`), `active` (optional, `true` or `false`, default `true`), `id` (optional, the room to update; 404 if it does not exist). |
 | `POST /admin_set_availability` | Admin. Sets a room's status for a range of nights. JSON body: `roomId`, `from` and `to` (`YYYY-MM-DD`, `to` is the end date and is not included, at most 60 nights), `status` (`booked`, `blocked` or `free`), `note` (optional, up to 200 characters). |
 | `POST /admin_send_message` | Admin. Saves a staff reply in a guest's conversation, which the guest's chat shows live. JSON body: `conversationId`, `text` (1 to 1000 characters). Saved with the role `staff`; 404 if the conversation does not exist. |
-| `POST /submit_cleaning` | Room service staff or admin. Saves a cleaned room. JSON body: `roomId` (an active room), `videoId` (the uploaded file's name), `checklist` (every item), `durationSeconds` (30 to 120). 409 if the video was already used. |
+| `POST /submit_cleaning` | Room service staff or admin. Saves a cleaned room. JSON body: `roomId` (an active room), `videoId` (the uploaded file's name), `checklist` (every item), `durationSeconds` (30 to 120), and optionally `bookingId` (the stay the room is made ready for) with `requests` (that booking's room requests, all ticked). 409 if the video was already used, or if the booking or its requests changed. |
 | `POST /admin_assign_cleaning` | Admin only. Gives a room's next cleaning to one staff member. JSON body: `roomId` (an active room), `uid` (someone in room service, or `null` for nobody). |
-| `POST /admin_review_cleaning` | Admin only. JSON body: `cleaningId`, `approved` (`true` or `false`), `note` (up to 300 characters, needed when not approved). 409 if it was already checked. |
+| `POST /admin_change_room_request` | Admin or `bookings.manage`. Adds or removes one room request on a booking. JSON body: `bookingId`, `request` (up to 80 characters), `add` (`true` or `false`). 409 if the booking is over or cancelled, or already has 10. |
 
 The `admin_*` endpoints need the Firebase ID token of an admin account as `Authorization: Bearer <token>`. They answer 401 without a valid token and 403 for an account that is not an admin.
 

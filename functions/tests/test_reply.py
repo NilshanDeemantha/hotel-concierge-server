@@ -26,7 +26,7 @@ def test_generate_reply_gives_the_model_the_fourteen_tools(client, key, history)
     config = client().models.generate_content.call_args.kwargs["config"]
     assert [f.__name__ for f in config.tools] == [
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-        "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
+        "send_payment_link", "check_cancellation", "cancel_booking", "update_room_request", "send_menu", "list_menu_dishes",
         "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
         "send_spa_menu", "remember_guest_note", "escalate_to_staff",
     ]
@@ -196,6 +196,11 @@ def test_the_prompt_stops_xenia_guessing_beds_and_extra_bed_prices():
     assert "never guess a bed" in p and "never state one" in p and "Extra bed on request (paid)" in p
 
 
+def test_the_prompt_saves_room_requests_and_still_asks_about_a_paid_extra_bed():
+    p = prompts.SYSTEM_PROMPT
+    assert "update_room_request" in p and "also call escalate_to_staff" in p
+
+
 def test_the_prompt_asks_who_is_staying_and_who_an_order_is_for():
     p = prompts.SYSTEM_PROMPT
     assert "how many adults and how many children" in p and "Never guess the number of adults or children" in p
@@ -222,7 +227,7 @@ def test_whatsapp_messages_get_only_the_booking_tools_and_the_whatsapp_rules(cli
     config = client().models.generate_content.call_args.kwargs["config"]
     assert [f.__name__ for f in config.tools] == [
         "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-        "send_payment_link", "send_menu", "list_menu_dishes", "send_spa_menu", "remember_guest_note", "escalate_to_staff",
+        "send_payment_link", "update_room_request", "send_menu", "list_menu_dishes", "send_spa_menu", "remember_guest_note", "escalate_to_staff",
     ]
     assert "This chat is on WhatsApp" in config.system_instruction
     assert "place_dining_request" not in config.system_instruction

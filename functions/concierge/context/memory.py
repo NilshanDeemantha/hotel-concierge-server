@@ -20,13 +20,18 @@ def _read_notes(db, uid: str, at: datetime) -> list[dict]:
     return _fresh((snap.to_dict() or {}).get("notes", []), at) if snap.exists else []
 
 
+def looks_secret(text: str) -> bool:
+    """True for text that may hold a password, or a card, passport or phone number."""
+    return bool(SECRET_RE.search(text)) or len(re.sub(r"\D", "", text)) >= 8
+
+
 def remember(db, uid: str, note: str, at: datetime | None = None) -> dict:
     """Filters and persists a short guest note, enforcing privacy, cap, and deduplication rules."""
     current_time = at or hotel_now()
     text = collapse_whitespace(note, MAX_NOTE_CHARS)
     if not text:
         return {"saved": False, "reason": "empty"}
-    if SECRET_RE.search(text) or len(re.sub(r"\D", "", text)) >= 8:
+    if looks_secret(text):
         return {"saved": False, "reason": "looks like a secret or a card or phone number; never save those"}
     if NOT_A_NOTE_RE.search(text):
         return {"saved": False, "reason": "bookings, payments, prices and discounts are not notes; the booking system holds them"}

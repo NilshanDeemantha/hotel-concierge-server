@@ -233,7 +233,7 @@ def test_tools_never_raise_and_booking_needs_the_guests_yes(world):
         tools_map = {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m1", effects=effects, db_factory=lambda: db))}
         assert set(tools_map) == {
             "get_hotel_info", "list_rooms", "show_room_photos", "check_availability", "create_booking",
-            "send_payment_link", "check_cancellation", "cancel_booking", "send_menu", "list_menu_dishes",
+            "send_payment_link", "check_cancellation", "cancel_booking", "update_room_request", "send_menu", "list_menu_dishes",
             "check_dining_order", "place_dining_request", "update_dining_request", "cancel_dining_request",
             "send_spa_menu", "remember_guest_note", "escalate_to_staff",
         }

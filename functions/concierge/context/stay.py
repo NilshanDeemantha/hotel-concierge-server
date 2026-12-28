@@ -28,11 +28,14 @@ def _format_booking_line(booking: dict, at: datetime) -> str:
     party = party_text(booking) or "party not recorded"
     board = meal_plan_label(booking.get("mealPlan"))
     board_segment = f", {board}" if board else ""
+    requests = booking.get("roomRequests")
+    requests_segment = f" Saved room requests: {', '.join(requests)}." if requests else ""
     return (
         f"- {booking.get('reference')}: {room_label} (room {booking.get('roomNumber')}{board_segment}), "
         f"{booking.get('checkIn')} to {booking.get('checkOut')}, {booking.get('nights')} nights, "
         f"{party}, {format_lkr(booking.get('totalLKR', 0))}, {state}. "
         f"Check-in from {booking.get('checkInTime')}, check-out by {booking.get('checkOutTime')}."
+        f"{requests_segment}"
     )
 
 

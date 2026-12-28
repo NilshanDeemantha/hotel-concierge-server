@@ -568,14 +568,6 @@ class CleaningTask(BaseStrEnum):
     APPLIANCES = "appliances"
 
 
-class CleaningStatus(BaseStrEnum):
-    """Lifecycle states of a `roomCleanings` document."""
-
-    SUBMITTED = "submitted"
-    APPROVED = "approved"
-    SENT_BACK = "sent_back"
-
-
 class MessageRole(BaseStrEnum):
     """Author roles on chat `messages` documents."""
 
