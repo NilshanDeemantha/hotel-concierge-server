@@ -1,10 +1,11 @@
 """Room cleaning submissions (checklist + video) and their admin review, through the real endpoints."""
 
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import flask
 import pytest
-from firebase_admin import firestore
+from firebase_admin import auth, firestore
 from werkzeug.test import EnvironBuilder
 
 import main
@@ -17,6 +18,8 @@ VIDEO_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 RECORD = f"roomCleanings/{VIDEO_ID}"
 STAFF = {"uid": "s1", "name": "Sam Staff", "email": "sam@example.com", "roomService": True}
 ADMIN = {"uid": "a1", "name": "Ada Admin", "admin": True}
+ASSIGNMENT = "cleaningAssignments/r1"
+SENT_AT = datetime(2026, 12, 28, 9, 0, tzinfo=timezone.utc)
 
 
 def valid_body(**changes):
@@ -190,3 +193,94 @@ def test_a_cleaning_is_reviewed_once(post, store, submitted):
 def test_staff_cannot_review_their_own_work(post, store, submitted, claims):
     assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, "approved": True}, claims)[0] == 403
     assert store.docs[RECORD] == submitted
+
+
+# --- assigning rooms --------------------------------------------------------------------------------------------
+
+ACCOUNTS = {
+    "s1": MagicMock(uid="s1", display_name="Sam Staff", email="sam@example.com", disabled=False,
+                    custom_claims={"roomService": True}),
+    "p1": MagicMock(uid="p1", display_name=None, email="pat@example.com", disabled=False,
+                    custom_claims={"permissions": ["room_service.charges"]}),
+    "left": MagicMock(uid="left", display_name="Lee Left", email="lee@example.com", disabled=True,
+                      custom_claims={"roomService": True}),
+    "k1": MagicMock(uid="k1", display_name="Kim Kitchen", email="kim@example.com", disabled=False,
+                    custom_claims={"restaurant": True}),
+    "g1": MagicMock(uid="g1", display_name="Gail Guest", email="gail@example.com", disabled=False, custom_claims=None),
+}
+
+
+@pytest.fixture
+def assign(post):
+    def get_user(uid):
+        if uid not in ACCOUNTS:
+            raise auth.UserNotFoundError("no such user")
+        return ACCOUNTS[uid]
+
+    def call(uid, room_id="r1", claims=ADMIN):
+        with patch.object(auth, "get_user", get_user):
+            return post("admin_assign_cleaning", {"roomId": room_id, "uid": uid}, claims)
+    return call
+
+
+@pytest.mark.parametrize("uid, name", [("s1", "Sam Staff"), ("p1", "pat@example.com")])
+def test_an_admin_assigns_a_room_to_room_service_staff(assign, store, uid, name):
+    assert assign(uid) == (200, {"roomId": "r1", "uid": uid})
+    assert store.docs[ASSIGNMENT] == {
+        "uid": uid, "name": name, "assignedBy": "a1", "assignedAt": firestore.SERVER_TIMESTAMP,
+    }
+
+
+def test_a_room_can_be_given_to_someone_else_or_to_nobody(assign, store):
+    assign("s1")
+    assign("p1")
+    assert store.docs[ASSIGNMENT]["uid"] == "p1"
+    assert assign(None) == (200, {"roomId": "r1", "uid": None})
+    assert ASSIGNMENT not in store.docs
+    assert assign(None)[0] == 200  # already nobody
+
+
+@pytest.mark.parametrize("uid, status", [
+    ("nope", 400), ("left", 400), ("k1", 400), ("g1", 400), ("", 400), (5, 400), (["s1"], 400), ("x" * 129, 400),
+])
+def test_a_room_cannot_go_to_someone_who_is_not_room_service(assign, store, uid, status):
+    assert assign(uid)[0] == status
+    assert ASSIGNMENT not in store.docs
+
+
+def test_who_to_assign_must_be_said(post, store):
+    assert post("admin_assign_cleaning", {"roomId": "r1"}, ADMIN)[0] == 400
+
+
+@pytest.mark.parametrize("room_id, status", [(None, 400), ("a/b", 400), ("nope", 404), ("closed", 404)])
+def test_only_an_active_room_can_be_assigned(assign, store, room_id, status):
+    assert assign("s1", room_id)[0] == status
+    assert not [path for path in store.docs if path.startswith("cleaningAssignments/")]
+
+
+@pytest.mark.parametrize("claims, status", [
+    (None, 401), (STAFF, 403), ({"uid": "p1", "permissions": ["room_service.charges", "rooms.manage"]}, 403),
+])
+def test_only_an_admin_may_assign(assign, store, claims, status):
+    assert assign("s1", claims=claims)[0] == status
+    assert ASSIGNMENT not in store.docs
+
+
+@pytest.mark.parametrize("assigned_at, review, kept", [
+    (SENT_AT - timedelta(hours=1), {"approved": True}, False),                       # the cleaning it was for is done
+    (SENT_AT - timedelta(hours=1), {"approved": False, "note": "Floor"}, True),      # same person cleans it again
+    (SENT_AT + timedelta(minutes=5), {"approved": True}, True),                      # already meant for the next one
+])
+def test_an_assignment_ends_when_its_cleaning_is_approved(post, store, submitted, assigned_at, review, kept):
+    store.docs[RECORD]["submittedAt"] = SENT_AT
+    store.put(ASSIGNMENT, {"uid": "s1", "name": "Sam Staff", "assignedAt": assigned_at})
+    store.put("cleaningAssignments/r2", {"uid": "s1", "name": "Sam Staff", "assignedAt": assigned_at})
+    assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, **review}, ADMIN)[0] == 200
+    assert (ASSIGNMENT in store.docs) is kept
+    assert "cleaningAssignments/r2" in store.docs
+
+
+def test_anyone_in_room_service_may_clean_an_assigned_room(post, store):
+    store.put(ASSIGNMENT, {"uid": "someone-else", "name": "Ann", "assignedAt": SENT_AT})
+    assert post("submit_cleaning", valid_body())[0] == 201
+    assert store.docs[RECORD]["submittedBy"] == "s1"

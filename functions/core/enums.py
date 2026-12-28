@@ -40,6 +40,7 @@ class Collection(BaseStrEnum):
     SIGNUP_LINKS = "signupLinks"
     STAFF_INVITES = "staffInvites"
     ROOM_CLEANINGS = "roomCleanings"
+    CLEANING_ASSIGNMENTS = "cleaningAssignments"
 
 
 class RoomType(BaseStrEnum):

@@ -82,3 +82,8 @@ def admin_revoke_invite(req: https_fn.Request) -> https_fn.Response:
 @https_fn.on_request(cors=POST_ONLY_CORS)
 def admin_review_cleaning(req: https_fn.Request) -> https_fn.Response:
     return run_with_actor(req, lambda body, claims: cleaning.review_cleaning(firestore.client(), body, claims))
+
+
+@https_fn.on_request(cors=POST_ONLY_CORS)
+def admin_assign_cleaning(req: https_fn.Request) -> https_fn.Response:
+    return run_with_actor(req, lambda body, claims: cleaning.assign_cleaning(firestore.client(), body, claims))

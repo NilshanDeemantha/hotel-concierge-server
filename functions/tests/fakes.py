@@ -34,6 +34,10 @@ class Ref:
     def set(self, data, merge=False):
         self.store.put(self.path, {**(self.store.docs.get(self.path) or {}), **data} if merge else data)
 
+    def delete(self):
+        if self.store.docs.pop(self.path, None) is not None:
+            self.store.versions[self.path] += 1
+
     def create(self, data):
         if self.path in self.store.docs:
             raise AlreadyExists("exists")
@@ -95,6 +99,9 @@ class Tx:
     def update(self, ref, data):
         self.writes.append((ref.path, data, "update"))
 
+    def delete(self, ref):
+        self.writes.append((ref.path, None, "delete"))
+
     def commit(self):
         if self.store.before_commit:
             hook, self.store.before_commit = self.store.before_commit, None
@@ -102,6 +109,9 @@ class Tx:
         if any(self.store.versions.get(p, 0) != v for p, v in self.reads.items()):
             raise Aborted("contention")
         for path, data, merge in self.writes:
+            if merge == "delete":
+                Ref(self.store, path).delete()
+                continue
             current = dict(self.store.docs.get(path) or {})
             if merge == "update":
                 data = {**current, **data}
