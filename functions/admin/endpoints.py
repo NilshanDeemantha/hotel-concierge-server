@@ -5,6 +5,7 @@ from firebase_functions import https_fn
 
 from admin import access, archive, availability, hand_back, rooms, staff_message
 from admin.guard import run, run_with_actor
+from cleaning import service as cleaning
 from core.config import POST_ONLY_CORS
 from core.enums import Permission
 from mail import config as mail_config
@@ -76,3 +77,8 @@ def admin_revoke_invite(req: https_fn.Request) -> https_fn.Response:
         lambda body: access.revoke_invite(firestore.client(), body),
         permission=Permission.ACCESS_MANAGE.value,
     )
+
+
+@https_fn.on_request(cors=POST_ONLY_CORS)
+def admin_review_cleaning(req: https_fn.Request) -> https_fn.Response:
+    return run_with_actor(req, lambda body, claims: cleaning.review_cleaning(firestore.client(), body, claims))

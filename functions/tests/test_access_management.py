@@ -135,6 +135,8 @@ def test_issue_and_redeem_staff_invite_sets_role_and_permissions_separately(monk
             {"name": "Nimal", "phone": "", "email": "other@thambilibay.example", "password": "Password123"},
         )
     assert wrong_email.value.status == 400
+    # Whoever holds only the token must not learn which address it was issued for.
+    assert "newstaff@thambilibay.example" not in wrong_email.value.message
 
     # Valid email redeems and sets separate role + permission claims
     redeemed = staff_invites.redeem_staff_invite(

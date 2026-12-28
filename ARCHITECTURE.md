@@ -11,7 +11,7 @@ Dependencies flow strictly downward from entry points to pure foundation layers.
 ```
 Layer 4  functions/main.py            Firebase CLI entry point exporting all deployed Cloud Functions
          functions/health.py          GET /health endpoint
-Layer 3  Domain packages              users/ · admin/ · bookings/ · dining/ · spa/ · payments/ · concierge/ · whatsapp/ · mail/
+Layer 3  Domain packages              users/ · admin/ · cleaning/ · bookings/ · dining/ · spa/ · payments/ · concierge/ · whatsapp/ · mail/
 Layer 2  functions/repositories/      Firestore collection queries, transactions, and atomic batch writers
 Layer 1  functions/utils/             Pure framework-independent utilities (datetime, text, formatting, rate_limit)
 Layer 0  functions/core/              Shared configuration, StrEnums, unified error hierarchy, and HTTP/auth helpers
@@ -28,6 +28,7 @@ Layer 0  functions/core/              Shared configuration, StrEnums, unified er
 | `repositories/` | Collection-scoped Firestore persistence: `availability_repo.py`, `rooms_repo.py`, `bookings_repo.py`, `menu_repo.py`, `messages_repo.py`, and `users_repo.py`. |
 | `users/` | Guest registration split into `constants.py` (regexes & rate-limit caps), `validation.py`, `service.py` (rate limit + atomic Auth/Firestore provisioning with rollback), and thin `register.py` HTTP endpoint. |
 | `admin/` | Staff dashboard write API: `constants.py` (limits, regexes, enum-derived action arrays), `guard.py` (revocation-checked admin Bearer guard), `room_validation.py`, `rooms.py`, `availability.py`, `staff_message.py`, `hand_back.py`, and thin `endpoints.py`. |
+| `cleaning/` | Room cleaning evidence: `constants.py` (video length, size, and note limits), `service.py` (checks and saves a staff submission; records an admin's approval or send-back), and `handlers.py` (`submit_cleaning`). The admin endpoint is in `admin/endpoints.py`. |
 | `bookings/` | Room discovery & reservation domain: `constants.py` (stay limits & photo caps), `validation.py` (stay rules), `catalog.py` (room list, free-room search, unseen photos), `service.py` (transactional `book_room`), and `messages.py` (deterministic confirmation text). |
 | `dining/` | À la carte dining domain: `constants.py` (menu PDF metadata, enum-derived meal/course/service maps & limits), `menu.py` (PDF & meal hours), `validation.py` (fuzzy dish matching & one-per-course rules), `service.py` (in-stay check & idempotent request creation), and `messages.py`. |
 | `spa/` | Spa menu: `constants.py` (spa menu PDF link & opening hours) and `menu.py` (the idempotent PDF message). |
