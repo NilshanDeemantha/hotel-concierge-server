@@ -156,9 +156,9 @@ def redeem_staff_invite(db, token: str, details: dict[str, str]) -> dict:
             "This staff sign-up link has expired, was revoked, or was already used. Ask an admin for a new invite.",
         )
 
-    invited_email = str(link.get("email", "")).strip().lower()
-    if details["email"] != invited_email:
-        raise SignupError(400, f"This invite was issued for {invited_email}. Sign up with that email address.")
+    if details["email"] != str(link.get("email", "")).strip().lower():
+        # Never name the invited address: a leaked token alone would then be enough to redeem the invite.
+        raise SignupError(400, "This invite was sent to a different email address. Sign up with the address that received it.")
 
     roles: list[str] = [r for r in (link.get("roles") or []) if r in set(UserRole.values())]
     permissions: list[str] = [p for p in (link.get("permissions") or []) if p in set(Permission.values())]
