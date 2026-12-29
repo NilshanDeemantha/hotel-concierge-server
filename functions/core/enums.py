@@ -40,6 +40,7 @@ class Collection(BaseStrEnum):
     SIGNUP_LINKS = "signupLinks"
     STAFF_INVITES = "staffInvites"
     ROOM_CLEANINGS = "roomCleanings"
+    CLEANING_ASSIGNMENTS = "cleaningAssignments"
 
 
 class RoomType(BaseStrEnum):
@@ -565,14 +566,6 @@ class CleaningTask(BaseStrEnum):
     RUBBISH = "rubbish"
     MINIBAR = "minibar"
     APPLIANCES = "appliances"
-
-
-class CleaningStatus(BaseStrEnum):
-    """Lifecycle states of a `roomCleanings` document."""
-
-    SUBMITTED = "submitted"
-    APPROVED = "approved"
-    SENT_BACK = "sent_back"
 
 
 class MessageRole(BaseStrEnum):

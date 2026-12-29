@@ -1,9 +1,11 @@
 """Gemini toolset for creating bookings, resending payment links, and guest cancellations."""
 
-from bookings import service as booking_service, validation as booking_validation
+from bookings import room_requests, service as booking_service, validation as booking_validation
+from concierge.context import memory
 from concierge.runtime import chat
 from concierge.tools.guarded import ToolContext, guarded
 from core.enums import BookingStatus, Collection, MealPlan, MessageRole, meal_plan_label
+from core.errors import BookingError
 from payments import config as pay_config, refunds
 from repositories import rooms_repo
 
@@ -138,4 +140,37 @@ def build_booking_tools(ctx: ToolContext) -> list:
 
         return guarded(run)
 
-    return [create_booking, send_payment_link, check_cancellation, cancel_booking]
+    def update_room_request(reference: str, request: str, remove: bool = False) -> dict:
+        """Saves one thing the guest wants ready in their room on their booking, such as an extra bed or a baby cot, or
+        takes it off again when they no longer want it. The room is prepared from this list. Call it once per thing.
+        Only for things put in or set up in the room: not for food, transport, arrival times, room changes or payments.
+
+        Args:
+            reference: the booking reference, for example "TB-1A2B3C".
+            request: a few plain words in English, for example "Extra bed", "Baby cot" or "2 extra pillows". To remove one,
+                the exact words saved on the booking.
+            remove: true only if the guest no longer wants it.
+        """
+        print(f"xenia update_room_request: {reference!r} remove={remove!r}")
+
+        def run() -> dict:
+            if memory.looks_secret(request or ""):
+                raise BookingError("Not saved: it looks like a password, or a card or phone number. Never save those.")
+            db = ctx.db()
+            found = booking_service.find_guest_booking(db, ctx.uid, reference)
+            saved = found.get("roomRequests") or []
+            if remove and (request or "").strip().casefold() not in [item.casefold() for item in saved]:
+                raise BookingError(f"Nothing was removed. The requests saved on this booking are: {', '.join(saved) or 'none'}.")
+            return {
+                "roomRequests": room_requests.change(
+                    db, found["bookingId"], request, not remove, refuse=lambda _status, message: BookingError(message)
+                ),
+                "note": (
+                    "The list on the booking is updated. Tell the guest the request is noted, or taken off. Never say it is "
+                    "free, already in the room or certain."
+                ),
+            }
+
+        return guarded(run)
+
+    return [create_booking, send_payment_link, check_cancellation, cancel_booking, update_room_request]

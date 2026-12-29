@@ -45,6 +45,12 @@ def test_the_current_stay_names_room_dates_and_that_the_guest_is_staying(store):
     assert "staying now" in t and "check-out by 11:00" in t
 
 
+def test_saved_room_requests_are_listed_with_the_booking(store):
+    assert "room requests" not in text(store)
+    store.put("bookings/b1", {**B, "roomRequests": ["Extra bed", "Baby cot"]})
+    assert "Saved room requests: Extra bed, Baby cot." in text(store)
+
+
 def test_checked_in_appears_in_stay_context_and_checked_out_is_excluded(store):
     store.put("bookings/b1", {**B, "status": "checked_in"})
     assert "checked in" in text(store) and "staying now" in text(store)

@@ -38,8 +38,7 @@ def list_access(db) -> dict:
     valid_perms = set(Permission.values())
 
     users: list[dict] = []
-    page = auth.list_users(max_results=MAX_USERS_LIST)
-    for user in page.users:
+    for user in auth.list_users().iterate_all():
         claims = user.custom_claims or {}
         roles = [role for role in UserRole.values() if claims.get(role) is True]
         raw_perms = claims.get("permissions")
@@ -66,6 +65,8 @@ def list_access(db) -> dict:
             (u["email"] or u["displayName"] or u["uid"]).lower(),
         )
     )
+
+    users = users[:MAX_USERS_LIST]  # after sorting staff first, so guests never push staff off the list
 
     invites: list[dict] = []
     invite_docs = (

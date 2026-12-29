@@ -3,7 +3,7 @@
 from firebase_admin import firestore
 from firebase_functions import https_fn
 
-from admin import access, archive, availability, hand_back, rooms, staff_message
+from admin import access, archive, availability, hand_back, room_requests, rooms, staff_message
 from admin.guard import run, run_with_actor
 from cleaning import service as cleaning
 from core.config import POST_ONLY_CORS
@@ -80,5 +80,10 @@ def admin_revoke_invite(req: https_fn.Request) -> https_fn.Response:
 
 
 @https_fn.on_request(cors=POST_ONLY_CORS)
-def admin_review_cleaning(req: https_fn.Request) -> https_fn.Response:
-    return run_with_actor(req, lambda body, claims: cleaning.review_cleaning(firestore.client(), body, claims))
+def admin_change_room_request(req: https_fn.Request) -> https_fn.Response:
+    return run(req, room_requests.change_room_request, permission=Permission.BOOKINGS_MANAGE.value)
+
+
+@https_fn.on_request(cors=POST_ONLY_CORS)
+def admin_assign_cleaning(req: https_fn.Request) -> https_fn.Response:
+    return run_with_actor(req, lambda body, claims: cleaning.assign_cleaning(firestore.client(), body, claims))

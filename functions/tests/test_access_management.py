@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import flask
 import pytest
@@ -319,3 +319,14 @@ def test_admin_can_grant_remove_and_invite_admins(access_api):
     assert access_api.claims("admin-2") == {}
     invite = {"email": "new@thambilibay.example", "roles": ["admin"], "permissions": []}
     assert access_api.call("admin_invite_staff", ADMIN, invite) == 200
+
+
+def test_staff_are_listed_even_behind_hundreds_of_guest_accounts(monkeypatch):
+    guests = [_FakeAuthUser(f"g{n}", f"guest{n:03}@example.com") for n in range(300)]
+    cleaner = _FakeAuthUser("s1", "zoe@example.com", custom_claims={"roomService": True})
+    everyone = guests + [cleaner]
+    page = SimpleNamespace(users=everyone[:200], iterate_all=lambda: iter(everyone))
+    monkeypatch.setattr(access.auth, "list_users", lambda **_kwargs: page)
+    listed = access.list_access(MagicMock())["users"]
+    assert listed[0]["uid"] == "s1"
+    assert len(listed) == access.MAX_USERS_LIST
