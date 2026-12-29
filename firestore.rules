@@ -289,8 +289,8 @@ service cloud.firestore {
       allow read: if isAdmin() || hasPermission('rooms.manage');
       allow create, update: if (isAdmin() || hasPermission('rooms.manage')) && validAvailability(id, request.resource.data);
     }
-    // Room cleaning submissions (ticked checklist, who, when, and where the video is), written by the server
-    // (`submit_cleaning`, `admin_review_cleaning`); admins and room service staff may read them, nobody may change them.
+    // Room cleaning records (ticked checklist and guest requests, who, when, and where the video is), written by the server
+    // (`submit_cleaning`); admins and room service staff may read them, nobody may change them.
     match /roomCleanings/{id} {
       allow read: if isAdmin() || isRoomService() || hasPermission('room_service.charges');
     }

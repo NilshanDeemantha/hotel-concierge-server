@@ -135,11 +135,16 @@ class Batch:
     def update(self, ref, data):
         self.ops.append(("update", ref, data))
 
+    def delete(self, ref):
+        self.ops.append(("delete", ref))
+
     def commit(self):
         for op in self.ops:
             kind = op[0]
             if kind == "create":
                 op[1].create(op[2])
+            elif kind == "delete":
+                op[1].delete()
             elif kind == "set":
                 op[1].set(op[2], merge=op[3])
             elif kind == "update":

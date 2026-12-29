@@ -1,6 +1,5 @@
-"""Room cleaning submissions (checklist + video) and their admin review, through the real endpoints."""
+"""Room cleaning records (checklist, guest requests and video) and room assignments, through the real endpoints."""
 
-from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import flask
@@ -19,7 +18,6 @@ RECORD = f"roomCleanings/{VIDEO_ID}"
 STAFF = {"uid": "s1", "name": "Sam Staff", "email": "sam@example.com", "roomService": True}
 ADMIN = {"uid": "a1", "name": "Ada Admin", "admin": True}
 ASSIGNMENT = "cleaningAssignments/r1"
-SENT_AT = datetime(2026, 12, 28, 9, 0, tzinfo=timezone.utc)
 
 
 def valid_body(**changes):
@@ -68,7 +66,7 @@ def test_a_finished_cleaning_is_saved_with_the_servers_identity_and_time(post, s
         "roomId": "r1", "roomNumber": "201", "roomName": "Sea Breeze",
         "checklist": CleaningTask.value_list(),
         "videoPath": f"cleaning/s1/{VIDEO_ID}", "durationSeconds": 45,
-        "status": "submitted",
+        "bookingReference": "", "guestName": "", "requests": [],
         "submittedBy": "s1", "submittedByName": "Sam Staff", "submittedAt": firestore.SERVER_TIMESTAMP,
     }
 
@@ -143,56 +141,55 @@ def test_one_video_cannot_be_used_twice(post, store):
     post("submit_cleaning", valid_body())
     assert post("submit_cleaning", valid_body(roomId="r2"))[0] == 409                   # for another room
     assert post("submit_cleaning", valid_body(), {**STAFF, "uid": "s2"})[0] == 409      # by another person
-    store.docs[RECORD]["status"] = "sent_back"
-    assert post("submit_cleaning", valid_body())[0] == 409                              # after it was sent back
     assert store.docs[RECORD]["roomId"] == "r1" and store.docs[RECORD]["submittedBy"] == "s1"
 
 
-# --- reviewing --------------------------------------------------------------------------------------------------
+# --- what the guest asked for ------------------------------------------------------------------------------------
 
 @pytest.fixture
-def submitted(post, store):
-    post("submit_cleaning", valid_body())
-    return dict(store.docs[RECORD])
+def booking(store):
+    store.put("bookings/b1", {
+        "reference": "TB-AAAAAA", "guestName": "Gil Guest", "roomId": "r1", "status": "confirmed",
+        "roomRequests": ["Extra bed", "Baby cot"],
+    })
+    return store.docs["bookings/b1"]
 
 
-@pytest.mark.parametrize("body, status, note", [
-    ({"approved": True}, "approved", ""),
-    ({"approved": False, "note": "  Bathroom floor is wet. "}, "sent_back", "Bathroom floor is wet."),
+@pytest.mark.parametrize("booking_status", ["confirmed", "checked_in"])
+def test_the_record_keeps_who_the_room_was_ready_for_and_their_requests(post, store, booking, booking_status):
+    booking["status"] = booking_status
+    body = valid_body(bookingId="b1", requests=["Baby cot", "Extra bed", "Something since removed"])
+    assert post("submit_cleaning", body)[0] == 201
+    record = store.docs[RECORD]
+    assert (record["bookingReference"], record["guestName"]) == ("TB-AAAAAA", "Gil Guest")
+    assert record["requests"] == ["Extra bed", "Baby cot"]  # from the booking, never from the browser
+
+
+def test_a_booking_without_requests_needs_no_extra_ticks(post, store, booking):
+    del booking["roomRequests"]
+    assert post("submit_cleaning", valid_body(bookingId="b1"))[0] == 201
+    assert store.docs[RECORD]["requests"] == [] and store.docs[RECORD]["bookingReference"] == "TB-AAAAAA"
+
+
+@pytest.mark.parametrize("change, requests", [
+    ({}, ["Extra bed"]), ({}, []), ({}, None),                         # one was added while the room was being cleaned
+    ({"roomId": "r2"}, ["Extra bed", "Baby cot"]),
+    ({"status": "cancelled"}, ["Extra bed", "Baby cot"]), ({"status": "payment_pending"}, ["Extra bed", "Baby cot"]),
 ])
-def test_an_admin_approves_or_sends_back(post, store, submitted, body, status, note):
-    assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, **body}, ADMIN) == (
-        200, {"cleaningId": VIDEO_ID, "status": status})
-    assert store.docs[RECORD] == {
-        **submitted, "status": status, "reviewNote": note,
-        "reviewedBy": "a1", "reviewedByName": "Ada Admin", "reviewedAt": firestore.SERVER_TIMESTAMP,
-    }
+def test_staff_must_look_again_when_the_booking_or_its_requests_changed(post, store, booking, change, requests):
+    booking.update(change)
+    status, body = post("submit_cleaning", valid_body(bookingId="b1", requests=requests))
+    assert status == 409 and "requests" in body["error"]
+    assert RECORD not in store.docs
 
 
-@pytest.mark.parametrize("body, status", [
-    ({"cleaningId": VIDEO_ID}, 400),
-    ({"cleaningId": VIDEO_ID, "approved": "yes"}, 400),
-    ({"cleaningId": VIDEO_ID, "approved": False}, 400),                       # staff must be told what to fix
-    ({"cleaningId": VIDEO_ID, "approved": False, "note": "  "}, 400),
-    ({"cleaningId": VIDEO_ID, "approved": False, "note": "x" * 301}, 400),
-    ({"cleaningId": "a/b", "approved": True}, 400),
-    ({"cleaningId": VIDEO_ID.replace("0", "1"), "approved": True}, 404),
+@pytest.mark.parametrize("changes, status", [
+    ({"bookingId": "a/b"}, 400), ({"bookingId": 5}, 400), ({"bookingId": "nope"}, 409),
+    ({"bookingId": "b1", "requests": "Extra bed"}, 400), ({"bookingId": "b1", "requests": [{"a": 1}]}, 409),
 ])
-def test_a_bad_review_is_refused(post, store, submitted, body, status):
-    assert post("admin_review_cleaning", body, ADMIN)[0] == status
-    assert store.docs[RECORD] == submitted
-
-
-def test_a_cleaning_is_reviewed_once(post, store, submitted):
-    post("admin_review_cleaning", {"cleaningId": VIDEO_ID, "approved": True}, ADMIN)
-    assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, "approved": False, "note": "x"}, ADMIN)[0] == 409
-    assert store.docs[RECORD]["status"] == "approved"
-
-
-@pytest.mark.parametrize("claims", [STAFF, {"uid": "p1", "permissions": ["room_service.charges", "rooms.manage"]}])
-def test_staff_cannot_review_their_own_work(post, store, submitted, claims):
-    assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, "approved": True}, claims)[0] == 403
-    assert store.docs[RECORD] == submitted
+def test_a_bad_booking_or_list_of_requests_is_refused(post, store, booking, changes, status):
+    assert post("submit_cleaning", valid_body(**changes))[0] == status
+    assert RECORD not in store.docs
 
 
 # --- assigning rooms --------------------------------------------------------------------------------------------
@@ -266,21 +263,23 @@ def test_only_an_admin_may_assign(assign, store, claims, status):
     assert ASSIGNMENT not in store.docs
 
 
-@pytest.mark.parametrize("assigned_at, review, kept", [
-    (SENT_AT - timedelta(hours=1), {"approved": True}, False),                       # the cleaning it was for is done
-    (SENT_AT - timedelta(hours=1), {"approved": False, "note": "Floor"}, True),      # same person cleans it again
-    (SENT_AT + timedelta(minutes=5), {"approved": True}, True),                      # already meant for the next one
-])
-def test_an_assignment_ends_when_its_cleaning_is_approved(post, store, submitted, assigned_at, review, kept):
-    store.docs[RECORD]["submittedAt"] = SENT_AT
-    store.put(ASSIGNMENT, {"uid": "s1", "name": "Sam Staff", "assignedAt": assigned_at})
-    store.put("cleaningAssignments/r2", {"uid": "s1", "name": "Sam Staff", "assignedAt": assigned_at})
-    assert post("admin_review_cleaning", {"cleaningId": VIDEO_ID, **review}, ADMIN)[0] == 200
-    assert (ASSIGNMENT in store.docs) is kept
-    assert "cleaningAssignments/r2" in store.docs
+def test_an_assignment_ends_when_the_room_is_cleaned(post, store):
+    for room in ("r1", "r2"):
+        store.put(f"cleaningAssignments/{room}", {"uid": "s1", "name": "Sam Staff"})
+    assert post("submit_cleaning", valid_body(durationSeconds=5))[0] == 400
+    assert ASSIGNMENT in store.docs                      # nothing was sent, so the room is still theirs to clean
+    assert post("submit_cleaning", valid_body())[0] == 201
+    assert ASSIGNMENT not in store.docs and "cleaningAssignments/r2" in store.docs
+
+
+def test_a_repeated_send_does_not_end_a_newer_assignment(post, store):
+    post("submit_cleaning", valid_body())
+    store.put(ASSIGNMENT, {"uid": "p1", "name": "Pat"})  # given out again for the next cleaning
+    assert post("submit_cleaning", valid_body())[0] == 201
+    assert store.docs[ASSIGNMENT]["uid"] == "p1"
 
 
 def test_anyone_in_room_service_may_clean_an_assigned_room(post, store):
-    store.put(ASSIGNMENT, {"uid": "someone-else", "name": "Ann", "assignedAt": SENT_AT})
+    store.put(ASSIGNMENT, {"uid": "someone-else", "name": "Ann"})
     assert post("submit_cleaning", valid_body())[0] == 201
     assert store.docs[RECORD]["submittedBy"] == "s1"
