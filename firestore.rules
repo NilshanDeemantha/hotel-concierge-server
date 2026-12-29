@@ -74,8 +74,8 @@ service cloud.firestore {
         && d.amenities is list && d.amenities.hasOnly(['King bed', 'Queen bed', '2 single beds', '1 single bed', 'Air conditioning', 'Ceiling fan', 'Wardrobe', 'Wi-Fi', 'TV', 'Hot water', 'Mini fridge', 'Tea and coffee', 'Safe', 'Desk', 'Balcony', 'Sea view', 'Bathtub', 'Hair dryer', 'Iron', 'Garden view', 'Pool view', 'Private bathroom', 'Free toiletries', 'Towels', 'Slippers', 'Mosquito net', 'Seating area', 'Telephone', 'Satellite channels', 'Daily housekeeping', 'Room service', 'Laundry service (paid)', 'Free parking', 'Breakfast included', 'Extra bed on request (paid)', 'Pets allowed', 'Non-smoking', 'Smoking allowed', 'Private terrace', 'Private plunge pool', 'Private garden', 'Living area', 'Dining area', 'Kitchenette', 'Coffee machine', 'Minibar', 'Bathrobe', 'Rain shower', 'Outdoor shower', 'Connecting rooms', 'Soundproofing', 'Bluetooth speaker', 'Butler service', 'Beach access'])
         && !(('Non-smoking' in d.amenities) && ('Smoking allowed' in d.amenities))
         && d.price is int && d.price > 0 && d.price <= 10000000
-        && d.discountPercent is int && d.discountPercent >= 10 && d.discountPercent <= 50
-        && d.discountedPrice is int && d.discountedPrice > 0 && d.discountedPrice < d.price
+        && d.discountPercent is int && (d.discountPercent == 0 || (d.discountPercent >= 10 && d.discountPercent <= 50))
+        && d.discountedPrice is int && d.discountedPrice > 0 && (d.discountPercent == 0 || d.discountedPrice < d.price)
         && d.discountedPrice * 100 <= d.price * (100 - d.discountPercent) + 50
         && d.price * (100 - d.discountPercent) + 50 < (d.discountedPrice + 1) * 100
         && d.halfBoardMealPrice is int && d.halfBoardMealPrice >= 0 && d.halfBoardMealPrice <= 10000000

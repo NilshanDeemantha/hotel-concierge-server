@@ -337,6 +337,15 @@ def test_show_room_photos_tool_collects_urls_for_the_answer_and_never_raises(wor
         assert "error" in {f.__name__: f for f in make_tools(ToolContext("u1", "c1", "m9"))}["show_room_photos"]("202")
 
 
+def test_a_room_whose_discount_was_removed_is_listed_and_booked_at_full_price(world):
+    store, db = world
+    store.put("rooms/r1", {**ROOM, "price": 34005, "discountPercent": 0, "discountedPrice": 34005, "halfBoardMealPrice": 5500})
+    listed = catalog.list_rooms(db)["roomTypes"]["Deluxe Room"][0]
+    assert listed["pricePerNightLKR"] == 34005 and listed["halfBoardPricePerNightLKR"] == 39505
+    assert "discountPercent" not in listed and "originalPricePerNightLKR" not in listed
+    assert book(db)["totalLKR"] == 34005 * 3
+
+
 def test_discounted_room_prices_flow_through_catalog_and_bookings(world):
     store, db = world
     store.put(
