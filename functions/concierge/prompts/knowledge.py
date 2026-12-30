@@ -19,9 +19,9 @@ HOTEL = {
     HotelTopic.ROOMS: {
         "note": (
             "Nine room tiers from Standard Room to private Villa, each identified by its room number (such as Room 001, "
-            "Room 101). Every room includes breakfast (Bed & Breakfast, BB) with current discounts of 10% to 50% off the "
-            "original BB rate, and optional Half Board (HB: discounted BB + 1 extra meal per night) and Full Board "
-            "(FB: discounted BB + 2 extra meals per night) meal plans. Use list_rooms for live rooms, discounts, BB/HB/FB "
+            "Room 101). Every room includes breakfast (Bed & Breakfast, BB); some rooms have a discount off the "
+            "original BB rate. Optional meal plans: Half Board (HB: current BB rate + 1 extra meal per night) and Full "
+            "Board (FB: current BB rate + 2 extra meals per night). Use list_rooms for live rooms, discounts, BB/HB/FB "
             "rates and features, and check_availability for free dates and stay totals."
         ),
         "room_types": [
